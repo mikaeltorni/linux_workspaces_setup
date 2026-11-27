@@ -181,6 +181,17 @@ or none, and **Enter** installs the selection. Components:
 | `auto_move_windows` | Auto-move-windows workspace placement | on |
 | `primary_paste_block` | Block middle-click primary paste (xmousepasteblock) | on |
 
+Select the X11 primary paste blocker with
+`bash install.sh --select primary_paste_block`. The installer reuses an
+executable already in `~/.local/bin/xmousepasteblock` or builds the pinned source
+as the desktop user. On Ubuntu the build requires `git`, `make`, `gcc`,
+`pkg-config`, `libev-dev`, `libx11-dev`, and `libxi-dev`.
+[XMousePasteBlock upstream](https://github.com/milaq/XMousePasteBlock)
+
+If packages are missing in a user-mode install, the installer reports the
+package command and defers the component. Re-run the selection once the
+packages are installed. Removing the component disables and removes its user
+service and keeps the executable.
 
 ## Detect, reconfigure, and uninstall
 
