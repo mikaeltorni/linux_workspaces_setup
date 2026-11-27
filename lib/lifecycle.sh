@@ -44,7 +44,20 @@ detect_auto_move_windows() {
     [ -n "$v" ] && [ "$v" != "@as []" ] && [ "$v" != "[]" ] && return 0
   [ -d "$(ws_ext_dir app-rules@local)" ]
 }
-detect_primary_paste_block()     { [ -f "$TARGET_HOME/.config/systemd/user/xmousepasteblock.service" ]; }
+# Check both installed parts of the primary paste blocker.
+# Parameters: none.
+# Returns: zero when the executable and user unit exist, otherwise one.
+detect_primary_paste_block() {
+  printf 'parameters=none\n' >&2
+  local status=1
+  if [[ -f "$TARGET_HOME/.local/bin/xmousepasteblock" &&
+        -x "$TARGET_HOME/.local/bin/xmousepasteblock" &&
+        -f "$TARGET_HOME/.config/systemd/user/xmousepasteblock.service" ]]; then
+    status=0
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
 
 # --- Uninstall ---------------------------------------------------------------
 uninstall_albert()                 { msg "Removing Albert toggle shortcut"; ws_mediakeys_drop 'albert-aring'; }
