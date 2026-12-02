@@ -1,5 +1,9 @@
 # Linux Workspaces Setup — GNOME workspace rules and navigation
 
+This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
+
+The `workspace_send_mode` component configures the Monitor Window Hotkeys extension. The Mt_stack workstation installer reuses the installed extension or applies its installer before writing the workspace bindings. [Linux Monitor Window Hotkeys](https://github.com/mikaeltorni/linux_monitor_window_hotkeys)
+
 Linux Workspaces Setup is a GNOME workspace rules and navigation installer for users who
 want numbered workspace feedback and per-application placement.
 
