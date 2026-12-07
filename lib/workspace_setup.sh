@@ -534,6 +534,26 @@ first_existing_desktop() {
   find_desktop_entry "$@" || true
 }
 
+# auto_move_windows_pin_sha BRANCH - print the pinned immutable commit SHA for a
+#   gnome-<major> branch of GNOME/gnome-shell-extensions, or fail when the branch
+#   has no pin. Pins come from `git ls-remote` of the upstream repo and must not
+#   track the mutable branch tip.
+#   Args: $1 - branch name (gnome-<major>). Returns: 0 and prints the 40-char SHA,
+#   or 1 when the branch is not pinned.
+auto_move_windows_pin_sha() {
+  case "$1" in
+    gnome-42) printf '%s\n' 69b2b703baddf67aa69c5cfdd58bb5909dbbcdce ;;
+    gnome-43) printf '%s\n' 497d175ae928eda113f067fb0299456f1663a352 ;;
+    gnome-44) printf '%s\n' b5039ce277920f88087ca1b1ff212e9529efa3b5 ;;
+    gnome-45) printf '%s\n' b02e43d84cf7a1956d2d8cc77079a64cddef4d40 ;;
+    gnome-46) printf '%s\n' 1b28db1283e60a2265a42087cfeb162d66705e1f ;;
+    gnome-47) printf '%s\n' aa8c38a1d1b3ad61ba49ffe80becb55b7f1345c7 ;;
+    gnome-48) printf '%s\n' 778c4846ce424c125bf8a2596d7fa8116892287f ;;
+    gnome-49) printf '%s\n' 6e4e4e39fcd0d17c59f0e2ea8fab6d5fda378354 ;;
+    *) return 1 ;;
+  esac
+}
+
 install_auto_move_windows_extension() {
   local ext_id="auto-move-windows@gnome-shell-extensions.gcampax.github.com"
   local ext_dir="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id"
@@ -550,16 +570,28 @@ install_auto_move_windows_extension() {
   # Ubuntu 24.04 has no separate apt package, so fall back to building it from the
   # matching gnome-shell-extensions branch (moved here from the taskbar repo so
   # workspaces_setup, the owner, can fully provision the extension on its own).
-  local shell_major branch tmpdir src repo
+  local shell_major branch tmpdir src repo pin_sha head
   shell_major="$(run_as_target gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)"
   shell_major="${shell_major:-46}"
   branch="gnome-${shell_major}"
+  # Fail closed: only pinned branches may be cloned; a mutable branch tip is
+  # never accepted for auto-move-windows.
+  if ! pin_sha="$(auto_move_windows_pin_sha "$branch")"; then
+    msg "ERROR: no pinned commit for auto-move-windows branch '$branch'; refusing to clone a mutable ref"
+    return 1
+  fi
   apt_install git
   tmpdir="$(mktemp -d)"
   for repo in \
     "${AUTO_MOVE_WINDOWS_GIT_URL:-https://gitlab.gnome.org/GNOME/gnome-shell-extensions.git}" \
     "https://github.com/GNOME/gnome-shell-extensions.git"; do
-    if git clone --depth 1 --branch "$branch" "$repo" "$tmpdir/gse" 2>/dev/null; then
+    rm -rf "$tmpdir/gse"
+    # Clone the full branch (so the pinned ancestor commit is present), then
+    # detach exactly onto the pinned SHA and verify HEAD matches it.
+    if git clone --single-branch --branch "$branch" "$repo" "$tmpdir/gse" 2>/dev/null \
+       && git -C "$tmpdir/gse" checkout --detach "$pin_sha" 2>/dev/null \
+       && head="$(git -C "$tmpdir/gse" rev-parse HEAD 2>/dev/null)" \
+       && [ "$head" = "$pin_sha" ]; then
       src="$tmpdir/gse/extensions/auto-move-windows"
       if [ -d "$src" ]; then
         run_as_target mkdir -p "$(dirname "$ext_dir")"

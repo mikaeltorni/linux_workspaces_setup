@@ -711,6 +711,174 @@ console.log(cases.map(isWindowMoveSafe).join(','));
     assert ".maximize(" not in extension
 
 
+def _build_fake_gse_repo(tmp: Path):
+    """Build a local bare repo with a gnome-46 branch whose tip is a mutable commit.
+    Parameters: tmp - scratch directory.
+    Returns: (bare_repo_path, pinned_sha, tip_sha) where pinned is an earlier commit.
+    """
+    print(f"tmp={tmp!r}")
+    seed = tmp / "seed"
+    subprocess.run(["git", "init", "-q", "-b", "gnome-46", str(seed)], check=True)
+    ext = seed / "extensions" / "auto-move-windows"
+    ext.mkdir(parents=True)
+    (ext / "metadata.json").write_text('{"name":"auto-move-windows"}')
+    (ext / "marker.txt").write_text("PINNED\n")
+    subprocess.run(["git", "-C", str(seed), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(seed), "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-qm", "pinned"], check=True)
+    pinned = subprocess.run(["git", "-C", str(seed), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    (ext / "marker.txt").write_text("MUTABLE\n")
+    subprocess.run(["git", "-C", str(seed), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(seed), "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-qm", "mutable tip"], check=True)
+    tip = subprocess.run(["git", "-C", str(seed), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    bare = tmp / "gse.git"
+    subprocess.run(["git", "clone", "--bare", "-q", str(seed), str(bare)], check=True)
+    result = (bare, pinned, tip)
+    print(result)
+    return result
+
+
+def _fake_gnome_shell(tmp: Path, major: int) -> Path:
+    """Write a fake gnome-shell reporting the given major version.
+    Parameters: tmp - scratch dir; major - shell major version.
+    Returns: bin directory to prepend to PATH.
+    """
+    print(f"tmp={tmp!r}, major={major!r}")
+    bin_dir = tmp / f"bin{major}"
+    bin_dir.mkdir()
+    exe = bin_dir / "gnome-shell"
+    exe.write_text(f"#!/bin/sh\necho \"GNOME Shell {major}.0\"\n")
+    exe.chmod(0o755)
+    print(bin_dir)
+    return bin_dir
+
+
+def _neutralize_github_fallback(tmp: Path) -> str:
+    """Redirect the hardcoded GitHub fallback URL to a dead local path (no network).
+    Parameters: tmp - scratch dir.
+    Returns: gitconfig file path to use as GIT_CONFIG_GLOBAL.
+    """
+    print(f"tmp={tmp!r}")
+    cfg = tmp / "gitconfig"
+    dead = tmp / "dead.git"
+    subprocess.run(["git", "config", "--file", str(cfg), f"url.{dead.as_uri()}.insteadOf", "https://github.com/GNOME/gnome-shell-extensions.git"], check=True)
+    print(str(cfg))
+    return str(cfg)
+
+
+def _auto_move_script(home: Path, bare: Path, pin_fn: str) -> str:
+    """Build the bash script exercising install_auto_move_windows_extension.
+    Parameters: home - TARGET_HOME; bare - AUTO_MOVE_WINDOWS_GIT_URL; pin_fn - override body for auto_move_windows_pin_sha (empty keeps the real map).
+    Returns: the bash script string.
+    """
+    print(f"home={home!r}, bare={bare!r}, pin_fn={pin_fn!r}")
+    script = """
+set -uo pipefail
+SCRIPT_DIR=__ROOT__
+CONFIG_DIR=__CONFIG__
+TARGET_USER=$(id -un)
+TARGET_HOME=__HOME__
+source lib/workspace_setup.sh
+is_root() { return 1; }
+apt_install() { :; }
+apt_update_once() { :; }
+run_as_target() { "$@"; }
+msg() { echo "$*"; }
+__PINFN__
+AUTO_MOVE_WINDOWS_GIT_URL=__BARE__
+install_auto_move_windows_extension
+rc=$?
+marker="$TARGET_HOME/.local/share/gnome-shell/extensions/auto-move-windows@gnome-shell-extensions.gcampax.github.com/marker.txt"
+echo "rc=$rc marker=$(cat "$marker" 2>/dev/null)"
+exit $rc
+""".replace("__ROOT__", repr(str(ROOT_DIR))).replace("__CONFIG__", repr(str(ROOT_DIR / "configs"))).replace("__HOME__", repr(str(home))).replace("__BARE__", repr(str(bare))).replace("__PINFN__", pin_fn)
+    print(script)
+    return script
+
+
+def test_auto_move_windows_pin_map_matches_upstream_ls_remote():
+    """gnome-42..49 pins must equal the listed immutable commits; other branches fail."""
+    print("parameters=none")
+    proc = run_bash(
+        """
+set -euo pipefail
+SCRIPT_DIR={sd!r}
+CONFIG_DIR={cd!r}
+TARGET_USER=$(id -un)
+TARGET_HOME=/tmp/wss-pin-map-home
+source lib/workspace_setup.sh
+for pair in gnome-42:69b2b703baddf67aa69c5cfdd58bb5909dbbcdce gnome-43:497d175ae928eda113f067fb0299456f1663a352 gnome-44:b5039ce277920f88087ca1b1ff212e9529efa3b5 gnome-45:b02e43d84cf7a1956d2d8cc77079a64cddef4d40 gnome-46:1b28db1283e60a2265a42087cfeb162d66705e1f gnome-47:aa8c38a1d1b3ad61ba49ffe80becb55b7f1345c7 gnome-48:778c4846ce424c125bf8a2596d7fa8116892287f gnome-49:6e4e4e39fcd0d17c59f0e2ea8fab6d5fda378354; do
+  branch="${{pair%%:*}}"; sha="${{pair##*:}}"
+  got="$(auto_move_windows_pin_sha "$branch")"
+  test "$got" = "$sha" || {{ echo "pin mismatch $branch: $got != $sha"; exit 1; }}
+done
+! auto_move_windows_pin_sha gnome-50
+! auto_move_windows_pin_sha gnome-40
+! auto_move_windows_pin_sha master
+""".format(sd=str(ROOT_DIR), cd=str(ROOT_DIR / "configs"))
+    )
+    assert proc.returncode == 0, proc.stderr
+    print("return=0")
+
+
+def test_auto_move_windows_installs_pinned_commit_not_branch_tip(tmp_path):
+    """Clone + detach must land on the pinned SHA, never the mutable branch tip.
+    Parameters: tmp_path - pytest scratch dir. Returns: None on assertion success.
+    """
+    print(f"tmp_path={tmp_path!r}")
+    bare, pinned, tip = _build_fake_gse_repo(tmp_path)
+    assert pinned != tip
+    home = tmp_path / "home"
+    home.mkdir()
+    bin_dir = _fake_gnome_shell(tmp_path, 46)
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    pin_fn = f'auto_move_windows_pin_sha() {{ case "$1" in gnome-46) echo {pinned!r};; *) return 1;; esac; }}'
+    proc = run_bash(_auto_move_script(home, bare, pin_fn), env=env)
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    assert "rc=0" in proc.stdout, proc.stdout
+    assert "marker=PINNED" in proc.stdout, proc.stdout
+    print("return=0")
+
+
+def test_auto_move_windows_fails_closed_when_pin_sha_absent(tmp_path):
+    """A pinned SHA missing from the clone must abort with no extension installed.
+    Parameters: tmp_path - pytest scratch dir. Returns: None on assertion success.
+    """
+    print(f"tmp_path={tmp_path!r}")
+    bare, pinned, tip = _build_fake_gse_repo(tmp_path)
+    home = tmp_path / "home_bad"
+    home.mkdir()
+    bin_dir = _fake_gnome_shell(tmp_path, 46)
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["GIT_CONFIG_GLOBAL"] = _neutralize_github_fallback(tmp_path)
+    bogus = "0" * 40
+    pin_fn = f'auto_move_windows_pin_sha() {{ case "$1" in gnome-46) echo {bogus!r};; *) return 1;; esac; }}'
+    proc = run_bash(_auto_move_script(home, bare, pin_fn), env=env)
+    assert proc.returncode != 0, proc.stdout
+    ext_dir = home / ".local/share/gnome-shell/extensions/auto-move-windows@gnome-shell-extensions.gcampax.github.com"
+    assert not ext_dir.exists()
+    print("return=nonzero")
+
+
+def test_auto_move_windows_rejects_unpinned_branch_before_clone(tmp_path):
+    """A shell major with no pin (e.g. 50) must fail closed without cloning.
+    Parameters: tmp_path - pytest scratch dir. Returns: None on assertion success.
+    """
+    print(f"tmp_path={tmp_path!r}")
+    home = tmp_path / "home_unpinned"
+    home.mkdir()
+    bin_dir = _fake_gnome_shell(tmp_path, 50)
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["GIT_CONFIG_GLOBAL"] = _neutralize_github_fallback(tmp_path)
+    proc = run_bash(_auto_move_script(home, tmp_path / "unused.git", ""), env=env)
+    assert proc.returncode != 0, proc.stdout
+    ext_dir = home / ".local/share/gnome-shell/extensions/auto-move-windows@gnome-shell-extensions.gcampax.github.com"
+    assert not ext_dir.exists()
+    print("return=nonzero")
+
+
 if __name__ == "__main__":
     tests = [t for name, t in sorted(globals().items()) if name.startswith("test_") and callable(t)]
     failed = 0
