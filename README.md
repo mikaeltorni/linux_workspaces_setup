@@ -17,8 +17,17 @@ want numbered workspace feedback and per-application placement.
 
 Run in the target user's GNOME desktop session. The selected component installs the numbered-workspace popup.
 
+Clone the repository and list its installer components:
+
 ```bash
+git clone https://github.com/mikaeltorni/linux_workspaces_setup.git
+cd linux_workspaces_setup
 bash install.sh --list-components
+```
+
+Apply the selected components in the target GNOME session and check the result:
+
+```bash
 bash install.sh --select workspace_popup
 bash install.sh --detect
 ```
@@ -50,7 +59,7 @@ enhance it and never block installation when absent.
 - Owned solely by `linux_hotkey_setup`: screenshot and numbered workspace switch/move shortcuts plus the pointer-driven window-placement tiler. This repository never installs a second input grabber.
 - Sole owner of the app-rules GNOME Shell extension that assigns apps to workspaces, sticky windows, or a fixed display monitor. The master installer's `[p]` menu action writes additional rules to `~/.config/app-rules/user-rules.json` (queried back with `install.sh --list-selected-sticky-apps`); Spotify and Discord remain installation-default sticky rules even when that file exists.
 - The master installer's `[m]` menu action writes per-application monitor rules into the same file (queried back with `install.sh --list-selected-app-monitors`), so an application opens on the chosen display on every reboot. Both dimensions are merged by the native `app-rules-rules` helper (`src/app_rules.rs`): a run that manages only one of them preserves the other's rules instead of overwriting the file. The Python script `scripts/app_rules_rules.py` remains separately tested.
-- From `ubuntu_2404_taskbar_system_status_monitor`: Window Rules/Workspace rules behavior and Auto-move-windows workspace placement configuration. The Ubuntu taskbar repository keeps the resource monitor/taskbar UI pieces only.
+- From `linux_taskbar_monitor`: Window Rules/Workspace rules behavior and Auto-move-windows workspace placement configuration. The Ubuntu taskbar repository keeps the resource monitor/taskbar UI pieces only.
 - Kept separate but invoked by this repo: automatic same-application window tiling in `linux_automatic_window_tiling`.
 
 ## Default hotkeys
