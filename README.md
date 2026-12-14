@@ -38,6 +38,11 @@ Ubuntu GNOME workspace behavior and workspace-related extensions are owned by
 this repository. Screenshot shortcuts and numbered workspace switch/move
 accelerators are configured individually by `linux_hotkey_setup`.
 
+## Requirements
+
+- **Tested on:** Ubuntu 24.04.5 LTS (x86_64) with GNOME Shell 46 on X11 — the workstation VM used for verification.
+- GNOME Shell 45–50 (extension `metadata.json`) and Rust 1.75+ for the helper (`Cargo.toml` `rust-version`)
+
 ## Repository dependencies
 
 This repository installs and runs **standalone**; sibling repositories only
