@@ -345,13 +345,11 @@ configure_automatic_window_tiling() {
   TARGET_USER="$TARGET_USER" bash "$installer" "$AUTOMATIC_WINDOW_TILING_BINDING"
 }
 
-configure_workspace_number_popup_extension() {
-  msg "Installing local GNOME Shell numbered workspace popup"
-  local ext_id="workspace-number-indicator@local"
-  local ext_dir="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id"
-
-  run_as_target mkdir -p "$ext_dir"
-  run_as_target tee "$ext_dir/metadata.json" >/dev/null <<'EOF'
+# write_workspace_popup_metadata EXT_DIR - write the popup extension's metadata.json payload into EXT_DIR.
+#   Parameters: $1 - absolute extension directory under the target user's home.
+#   Returns: tee's exit status for the heredoc write.
+write_workspace_popup_metadata() {
+  run_as_target tee "$1/metadata.json" >/dev/null <<'EOF'
 {
   "uuid": "workspace-number-indicator@local",
   "name": "Numbered Workspace Popup",
@@ -360,7 +358,13 @@ configure_workspace_number_popup_extension() {
   "version": 5
 }
 EOF
-  run_as_target tee "$ext_dir/extension.js" >/dev/null <<'EOF'
+}
+
+# write_workspace_popup_extension_js EXT_DIR - write the popup extension's extension.js payload into EXT_DIR.
+#   Parameters: $1 - absolute extension directory under the target user's home.
+#   Returns: tee's exit status for the heredoc write.
+write_workspace_popup_extension_js() {
+  run_as_target tee "$1/extension.js" >/dev/null <<'EOF'
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -405,7 +409,13 @@ export default class NumberedWorkspacePopupExtension extends Extension {
   }
 }
 EOF
-  run_as_target tee "$ext_dir/stylesheet.css" >/dev/null <<'EOF'
+}
+
+# write_workspace_popup_stylesheet EXT_DIR - write the popup extension's stylesheet.css payload into EXT_DIR.
+#   Parameters: $1 - absolute extension directory under the target user's home.
+#   Returns: tee's exit status for the heredoc write.
+write_workspace_popup_stylesheet() {
+  run_as_target tee "$1/stylesheet.css" >/dev/null <<'EOF'
 .workspace-number-popup-indicator {
   min-width: 44px;
   min-height: 32px;
@@ -428,6 +438,22 @@ EOF
   color: #2e3436;
 }
 EOF
+}
+
+# configure_workspace_number_popup_extension - install and enable the local numbered
+# workspace popup GNOME Shell extension by writing its three payload files and
+# enabling the extension id.
+#   Parameters: none; reads TARGET_HOME.
+#   Returns: zero after the files are written and the extension is enabled.
+configure_workspace_number_popup_extension() {
+  msg "Installing local GNOME Shell numbered workspace popup"
+  local ext_id="workspace-number-indicator@local"
+  local ext_dir="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id"
+
+  run_as_target mkdir -p "$ext_dir"
+  write_workspace_popup_metadata "$ext_dir"
+  write_workspace_popup_extension_js "$ext_dir"
+  write_workspace_popup_stylesheet "$ext_dir"
   enable_shell_extension "$ext_id"
 }
 
