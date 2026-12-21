@@ -5,14 +5,14 @@
 # via scripts/build_wss_tools.sh.
 #
 # Public functions:
-#   ensure_wss_bin  — build/locate dist/wss-tools; sets WSS_BIN
+#   ensure_wss_bin  — build/locate dist/wss-tools; sets WS_BIN
 #   wss_bin         — ensure_wss_bin then run it with "$@"
 
-# ensure_wss_bin — Locate or build dist/wss-tools; export WSS_BIN.
+# ensure_wss_bin — Locate or build dist/wss-tools; export WS_BIN.
 ensure_wss_bin() {
   local build_script bin
-  build_script="${SCRIPT_DIR:-${WORKSPACE_SETUP_DIR:?SCRIPT_DIR unset}}/scripts/build_wss_tools.sh"
-  if [ -n "${WSS_BIN:-}" ] && [ -x "$WSS_BIN" ]; then
+  build_script="${SCRIPT_DIR:-${WS_DIR:?SCRIPT_DIR unset}}/scripts/build_wss_tools.sh"
+  if [ -n "${WS_BIN:-}" ] && [ -x "$WS_BIN" ]; then
     return 0
   fi
   if [ ! -x "$build_script" ]; then
@@ -24,12 +24,12 @@ ensure_wss_bin() {
     return 1
   fi
   bin="$(bash "$build_script" --print)" || return 1
-  WSS_BIN="$bin"
-  export WSS_BIN
+  WS_BIN="$bin"
+  export WS_BIN
 }
 
 # wss_bin — Run the helper CLI.
 wss_bin() {
   ensure_wss_bin || return 1
-  "$WSS_BIN" "$@"
+  "$WS_BIN" "$@"
 }

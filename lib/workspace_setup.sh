@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
 # workspace_setup.sh - Ubuntu GNOME workspace and window-hotkey setup helpers.
 #
-# The caller may set TARGET_USER, TARGET_HOME, SCRIPT_DIR, CONFIG_DIR,
+# The caller may set TARGET_USER, TARGET_HOME, SCRIPT_DIR, WS_CONFIG_DIR,
 # RUNTIME_DIR, DISPLAY_VAL, USER_BUS, and SESSION_TYPE before sourcing.
 
 : "${TARGET_USER:=${SUDO_USER:-$USER}}"
 : "${TARGET_HOME:=$(getent passwd "$TARGET_USER" | cut -d: -f6)}"
-WORKSPACE_SETUP_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_SETUP_DIR="$(cd "$WORKSPACE_SETUP_LIB_DIR/.." && pwd)"
+WS_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WS_DIR="$(cd "$WS_LIB_DIR/.." && pwd)"
 # shellcheck source=wss_bin.sh
-source "$WORKSPACE_SETUP_LIB_DIR/wss_bin.sh"
-source "$WORKSPACE_SETUP_LIB_DIR/app_rules_bin.sh"
-WORKSPACE_SETUP_CONFIG_DIR="$WORKSPACE_SETUP_DIR/configs"
-: "${SCRIPT_DIR:=$WORKSPACE_SETUP_DIR}"
-: "${CONFIG_DIR:=$WORKSPACE_SETUP_CONFIG_DIR}"
+source "$WS_LIB_DIR/wss_bin.sh"
+source "$WS_LIB_DIR/app_rules_bin.sh"
+WS_REPO_CONFIG_DIR="$WS_DIR/configs"
+: "${SCRIPT_DIR:=$WS_DIR}"
+: "${WS_CONFIG_DIR:=$WS_REPO_CONFIG_DIR}"
 : "${RUNTIME_DIR:=/run/user/$(id -u "$TARGET_USER")}"
 : "${DISPLAY_VAL:=${DISPLAY:-:0}}"
 : "${USER_BUS:=unix:path=${RUNTIME_DIR}/bus}"
 : "${SESSION_TYPE:=${XDG_SESSION_TYPE:-unknown}}"
 : "${APT_UPDATED:=0}"
-: "${WORKSPACE_COUNT:=8}"
+: "${WS_COUNT:=8}"
 # The monitor-window-hotkeys@local extension is installed by the standalone
 # linux_monitor_window_hotkeys repository; this repo only configures its send-mode
 # key map, so it references the extension id (for the schema dir) but no longer
 # ships or installs the extension source.
-: "${MONITOR_WINDOW_HOTKEYS_EXTENSION_ID:=monitor-window-hotkeys@local}"
-: "${AUTOMATIC_WINDOW_TILING_DIR:=$SCRIPT_DIR/../linux_automatic_window_tiling}"
-AUTOMATIC_WINDOW_TILING_BINDING="${AUTOMATIC_WINDOW_TILING_BINDING:-<Super>t}"
+: "${MWH_EXTENSION_ID:=monitor-window-hotkeys@local}"
+: "${AWT_DIR:=$SCRIPT_DIR/../linux_automatic_window_tiling}"
+AWT_BINDING="${AWT_BINDING:-<Super>t}"
 
 # Albert launcher toggle. The binding accepts both the friendly "super+z" form
 # and GNOME's native "<Super>z" form; bare keysyms such as the default 'aring'
 # (the Å key) pass through unchanged.
-: "${ALBERT_TOGGLE_BINDING:=aring}"
-: "${ALBERT_TOGGLE_COMMAND:=albert toggle}"
-: "${ALBERT_TOGGLE_NAME:=Albert Toggle}"
+: "${WS_ALBERT_TOGGLE_BINDING:=aring}"
+: "${WS_ALBERT_TOGGLE_COMMAND:=albert toggle}"
+: "${WS_ALBERT_TOGGLE_NAME:=Albert Toggle}"
 
 DEFAULT_WORKSPACE_SWITCH_BINDINGS=(
   "1:<Super>Z"
@@ -58,14 +58,14 @@ DEFAULT_WORKSPACE_MOVE_BINDINGS=(
 
 # load_hotkey_workspace_binding_config — Import the hotkey repository's typed
 # switch fields and shared move modifier so extension-only send actions stay in
-# sync. Explicit WORKSPACE_SWITCH/MOVE_BINDINGS values remain authoritative.
+# sync. Explicit WS_SWITCH/MOVE_BINDINGS values remain authoritative.
 load_hotkey_workspace_binding_config() {
   declare -F isc_hotkey_field_value >/dev/null 2>&1 || return 0
-  local config="${WORKSPACE_HOTKEY_CONFIG:-$TARGET_HOME/.config/linux-hotkey-setup/workspace-hotkeys.conf}"
+  local config="${WS_HOTKEY_CONFIG:-$TARGET_HOME/.config/linux-hotkey-setup/workspace-hotkeys.conf}"
   local modifier index entry default_value switch_value move_value
   modifier="$(isc_hotkey_field_value "$config" WORKSPACE_MOVE_MODIFIER Shift)"
   local switches="" moves=""
-  for ((index = 1; index <= WORKSPACE_COUNT; index++)); do
+  for ((index = 1; index <= WS_COUNT; index++)); do
     default_value=""
     for entry in "${DEFAULT_WORKSPACE_SWITCH_BINDINGS[@]}"; do
       [[ "${entry%%:*}" == "$index" ]] && { default_value="${entry#*:}"; break; }
@@ -76,14 +76,14 @@ load_hotkey_workspace_binding_config() {
     move_value="$(isc_hotkey_add_modifier "$switch_value" "$modifier" 2>/dev/null || true)"
     [[ -n "$move_value" ]] && moves+="${moves:+|}${index}:${move_value}"
   done
-  [[ -z "${WORKSPACE_SWITCH_BINDINGS:-}" ]] && WORKSPACE_SWITCH_BINDINGS="$switches"
-  [[ -z "${WORKSPACE_MOVE_BINDINGS:-}" ]] && WORKSPACE_MOVE_BINDINGS="$moves"
+  [[ -z "${WS_SWITCH_BINDINGS:-}" ]] && WS_SWITCH_BINDINGS="$switches"
+  [[ -z "${WS_MOVE_BINDINGS:-}" ]] && WS_MOVE_BINDINGS="$moves"
 }
 # Centralized installer log. Every repository-generated log lands under the
 # repo-root .log/ directory (created on demand); messages are still echoed to
 # the console so interactive runs and the master installer see live progress.
-: "${WORKSPACE_SETUP_LOG_DIR:=$WORKSPACE_SETUP_DIR/.log}"
-: "${WORKSPACE_SETUP_LOG_FILE:=$WORKSPACE_SETUP_LOG_DIR/install.log}"
+: "${WS_LOG_DIR:=$WS_DIR/.log}"
+: "${WS_LOG_FILE:=$WS_LOG_DIR/install.log}"
 
 # log_line LEVEL MESSAGE - append a timestamped record to the install log.
 #   LEVEL:   severity tag (INFO, WARN, ERROR).
@@ -91,9 +91,9 @@ load_hotkey_workspace_binding_config() {
 log_line() {
   local level="$1"
   shift
-  mkdir -p "$WORKSPACE_SETUP_LOG_DIR" 2>/dev/null || return 0
+  mkdir -p "$WS_LOG_DIR" 2>/dev/null || return 0
   printf '%s %s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$level" "$*" \
-    >>"$WORKSPACE_SETUP_LOG_FILE" 2>/dev/null || true
+    >>"$WS_LOG_FILE" 2>/dev/null || true
 }
 
 log_debug() {
@@ -122,7 +122,7 @@ user_gsettings() {
 }
 
 extension_gsettings() {
-  local schema_dir="$TARGET_HOME/.local/share/gnome-shell/extensions/$MONITOR_WINDOW_HOTKEYS_EXTENSION_ID/schemas"
+  local schema_dir="$TARGET_HOME/.local/share/gnome-shell/extensions/$MWH_EXTENSION_ID/schemas"
   if [ -d "$schema_dir" ]; then
     run_as_target gsettings --schemadir "$schema_dir" "$@"
   else
@@ -160,7 +160,7 @@ append_gsettings_list() {
     log_warn "Could not read $schema $key; using an empty list before appending $value"
     current="[]"
   fi
-  new_value="$(CURRENT="$current" wss_bin append "$value")"
+  new_value="$(WS_CURRENT="$current" wss_bin append "$value")"
   log_debug "Setting $schema $key to $new_value"
   user_gsettings set "$schema" "$key" "$new_value"
 }
@@ -171,7 +171,7 @@ remove_gsettings_list() {
     log_warn "Could not read $schema $key; using an empty list before removing $value"
     current="[]"
   fi
-  new_value="$(CURRENT="$current" wss_bin remove "$value")"
+  new_value="$(WS_CURRENT="$current" wss_bin remove "$value")"
   log_debug "Setting $schema $key to $new_value"
   user_gsettings set "$schema" "$key" "$new_value"
 }
@@ -195,18 +195,18 @@ parse_pipe_binding_entries() {
 }
 
 ensure_workspace_binding_arrays() {
-  if ! declare -p WORKSPACE_SWITCH_BINDINGS_ARRAY >/dev/null 2>&1; then
-    parse_pipe_binding_entries "${WORKSPACE_SWITCH_BINDINGS:-}" "|" WORKSPACE_SWITCH_BINDINGS_ARRAY DEFAULT_WORKSPACE_SWITCH_BINDINGS
+  if ! declare -p WS_SWITCH_BINDINGS_ARRAY >/dev/null 2>&1; then
+    parse_pipe_binding_entries "${WS_SWITCH_BINDINGS:-}" "|" WS_SWITCH_BINDINGS_ARRAY DEFAULT_WORKSPACE_SWITCH_BINDINGS
   fi
-  if ! declare -p WORKSPACE_MOVE_BINDINGS_ARRAY >/dev/null 2>&1; then
-    parse_pipe_binding_entries "${WORKSPACE_MOVE_BINDINGS:-}" "|" WORKSPACE_MOVE_BINDINGS_ARRAY DEFAULT_WORKSPACE_MOVE_BINDINGS
+  if ! declare -p WS_MOVE_BINDINGS_ARRAY >/dev/null 2>&1; then
+    parse_pipe_binding_entries "${WS_MOVE_BINDINGS:-}" "|" WS_MOVE_BINDINGS_ARRAY DEFAULT_WORKSPACE_MOVE_BINDINGS
   fi
 
   # Accept the friendly "super+z" form for every configured binding by
   # normalizing each array to GNOME's "<Super>z" form. Idempotent: values
   # already in angle-bracket form pass through unchanged.
-  normalize_indexed_binding_list WORKSPACE_SWITCH_BINDINGS_ARRAY
-  normalize_indexed_binding_list WORKSPACE_MOVE_BINDINGS_ARRAY
+  normalize_indexed_binding_list WS_SWITCH_BINDINGS_ARRAY
+  normalize_indexed_binding_list WS_MOVE_BINDINGS_ARRAY
 }
 
 accelerator_with_control() {
@@ -268,12 +268,12 @@ configure_workspace_send_extension_bindings() {
   ensure_workspace_binding_arrays
 
   local send_mode_entries=() no_switch_entries=() entry idx binding
-  for entry in "${WORKSPACE_SWITCH_BINDINGS_ARRAY[@]}"; do
+  for entry in "${WS_SWITCH_BINDINGS_ARRAY[@]}"; do
     idx="${entry%%:*}"
     binding="${entry#*:}"
     send_mode_entries+=("$idx:$binding")
   done
-  for entry in "${WORKSPACE_MOVE_BINDINGS_ARRAY[@]}"; do
+  for entry in "${WS_MOVE_BINDINGS_ARRAY[@]}"; do
     idx="${entry%%:*}"
     binding="${entry#*:}"
     no_switch_entries+=("$idx:$(accelerator_with_control "$binding")")
@@ -335,14 +335,14 @@ enable_systemd_service() {
 
 configure_automatic_window_tiling() {
   msg "Configuring automatic window tiling"
-  local installer="$AUTOMATIC_WINDOW_TILING_DIR/install.sh"
+  local installer="$AWT_DIR/install.sh"
 
   if [[ ! -f "$installer" ]]; then
-    msg "Automatic window tiling repository not found at $AUTOMATIC_WINDOW_TILING_DIR; skipping."
+    msg "Automatic window tiling repository not found at $AWT_DIR; skipping."
     return 0
   fi
 
-  TARGET_USER="$TARGET_USER" bash "$installer" "$AUTOMATIC_WINDOW_TILING_BINDING"
+  TARGET_USER="$TARGET_USER" bash "$installer" "$AWT_BINDING"
 }
 
 # write_workspace_popup_metadata EXT_DIR - write the popup extension's metadata.json payload into EXT_DIR.
@@ -462,7 +462,7 @@ configure_workspace_number_popup_extension() {
 # monitor) selections are serialized here; while it does not exist the extension
 # keeps its built-in legacy sticky fallback (Spotify + Discord), so clean
 # installs behave as before.
-APP_RULES_USER_RULES_FILE="${APP_RULES_USER_RULES_FILE:-$TARGET_HOME/.config/app-rules/user-rules.json}"
+WS_APP_RULES_USER_RULES_FILE="${WS_APP_RULES_USER_RULES_FILE:-$TARGET_HOME/.config/app-rules/user-rules.json}"
 
 # app_rules_monitor_layout - Print the current display layout as the TSV rows
 # the native app-rule helper records alongside each monitor rule (connector + logical
@@ -481,10 +481,10 @@ app_rules_monitor_layout() {
 # write_app_rules_user_rules - Serialize the master [p] and [m] selections to
 # the app-rules user-rules file.
 #
-# Reads SELECTED_STICKY_APPS (semicolon-separated groups of pipe-separated
-# .desktop candidates for the same app) and SELECTED_APP_MONITORS (the same
+# Reads WS_SELECTED_STICKY_APPS (semicolon-separated groups of pipe-separated
+# .desktop candidates for the same app) and WS_SELECTED_APP_MONITORS (the same
 # groups as "group=monitor_number"). Each dimension is rewritten only when the
-# master exported its MANAGED_* marker for this run; the other one is preserved
+# master exported its WS_MANAGED_* marker for this run; the other one is preserved
 # from the existing file, so configuring one feature never drops the other.
 # A standalone run that manages neither leaves the file untouched. Writing an
 # empty sticky list is meaningful: it suppresses the extension's built-in sticky
@@ -494,8 +494,8 @@ app_rules_monitor_layout() {
 # Returns: zero (skipped, written, or degraded to a warning).
 write_app_rules_user_rules() {
   local -a flags=()
-  [[ ${MANAGED_STICKY_APPS+x} ]] && flags+=(--managed-sticky)
-  [[ ${MANAGED_APP_MONITORS+x} ]] && flags+=(--managed-monitors)
+  [[ ${WS_MANAGED_STICKY_APPS+x} ]] && flags+=(--managed-sticky)
+  [[ ${WS_MANAGED_APP_MONITORS+x} ]] && flags+=(--managed-monitors)
   if [ "${#flags[@]}" -eq 0 ]; then
     log_debug "write_app_rules_user_rules: no managed selection exported; keeping existing rules"
     return 0
@@ -506,16 +506,16 @@ write_app_rules_user_rules() {
   fi
   msg "Writing app-rules application rules (all-workspaces + monitor placement)"
   local summary
-  if ! summary="$(run_as_target "$APP_RULES_TARGET_BIN" \
-      --file "$APP_RULES_USER_RULES_FILE" write \
-      --sticky "${SELECTED_STICKY_APPS:-}" \
-      --monitors "${SELECTED_APP_MONITORS:-}" \
+  if ! summary="$(run_as_target "$WS_APP_RULES_TARGET_BIN" \
+      --file "$WS_APP_RULES_USER_RULES_FILE" write \
+      --sticky "${WS_SELECTED_STICKY_APPS:-}" \
+      --monitors "${WS_SELECTED_APP_MONITORS:-}" \
       --monitor-layout "$(app_rules_monitor_layout)" \
       "${flags[@]}" 2>&1)"; then
-    log_line WARN "failed to write $APP_RULES_USER_RULES_FILE: $summary"
+    log_line WARN "failed to write $WS_APP_RULES_USER_RULES_FILE: $summary"
     return 0
   fi
-  log_line INFO "wrote $APP_RULES_USER_RULES_FILE — $summary"
+  log_line INFO "wrote $WS_APP_RULES_USER_RULES_FILE — $summary"
 }
 
 # write_app_rules_sticky_rules - Backwards-compatible alias kept for callers
@@ -524,7 +524,7 @@ write_app_rules_sticky_rules() { write_app_rules_user_rules; }
 
 configure_app_rules_extension() {
   msg "Deploying app-rules@local GNOME Shell extension"
-  local ext_src="$CONFIG_DIR/gnome-extensions/app-rules@local"
+  local ext_src="$WS_CONFIG_DIR/gnome-extensions/app-rules@local"
   local ext_dst="$TARGET_HOME/.local/share/gnome-shell/extensions/app-rules@local"
 
   write_app_rules_user_rules
@@ -609,7 +609,7 @@ install_auto_move_windows_extension() {
   apt_install git
   tmpdir="$(mktemp -d)"
   for repo in \
-    "${AUTO_MOVE_WINDOWS_GIT_URL:-https://gitlab.gnome.org/GNOME/gnome-shell-extensions.git}" \
+    "${WS_AUTO_MOVE_WINDOWS_GIT_URL:-https://gitlab.gnome.org/GNOME/gnome-shell-extensions.git}" \
     "https://github.com/GNOME/gnome-shell-extensions.git"; do
     rm -rf "$tmpdir/gse"
     # Clone the full branch (so the pinned ancestor commit is present), then
@@ -662,10 +662,10 @@ configure_auto_move_windows() {
     export GSETTINGS_SCHEMA_DIR="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id/schemas"
   fi
   gsettings_key_exists org.gnome.shell.extensions.auto-move-windows application-list || return 0
-  if [[ ${MANAGED_APP_WORKSPACES+x} ]]; then
+  if [[ ${WS_MANAGED_APP_WORKSPACES+x} ]]; then
     local group candidate workspace resolved number
     local -a managed_groups=() selected_groups=() candidates=()
-    IFS=';' read -r -a managed_groups <<< "${MANAGED_APP_WORKSPACES:-}"
+    IFS=';' read -r -a managed_groups <<< "${WS_MANAGED_APP_WORKSPACES:-}"
     for group in "${managed_groups[@]}"; do
       for candidate in ${group//|/ }; do
         for number in {1..9}; do
@@ -673,7 +673,7 @@ configure_auto_move_windows() {
         done
       done
     done
-    IFS=';' read -r -a selected_groups <<< "${SELECTED_APP_WORKSPACES:-}"
+    IFS=';' read -r -a selected_groups <<< "${WS_SELECTED_APP_WORKSPACES:-}"
     for group in "${selected_groups[@]}"; do
       workspace="${group##*=}"
       group="${group%=*}"
@@ -712,10 +712,10 @@ configure_albert_keybindings() {
   msg "Configuring Albert launcher keybindings"
   local path="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/albert-aring/"
   local binding
-  binding="$(normalize_accelerator "$ALBERT_TOGGLE_BINDING")"
+  binding="$(normalize_accelerator "$WS_ALBERT_TOGGLE_BINDING")"
   append_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$path"
-  user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" name "'$ALBERT_TOGGLE_NAME'"
-  user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" command "'$ALBERT_TOGGLE_COMMAND'"
+  user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" name "'$WS_ALBERT_TOGGLE_NAME'"
+  user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" command "'$WS_ALBERT_TOGGLE_COMMAND'"
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" binding "'$binding'"
 }
 
