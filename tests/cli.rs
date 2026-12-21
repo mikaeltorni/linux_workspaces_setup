@@ -10,7 +10,7 @@ fn bin() -> Command {
 fn append_and_remove_round_trip() {
     let added = bin()
         .args(["append", "linux-workspaces-setup@local"])
-        .env("CURRENT", "['a']")
+        .env("WS_CURRENT", "['a']")
         .output()
         .expect("append");
     assert!(
@@ -24,7 +24,7 @@ fn append_and_remove_round_trip() {
 
     let removed = bin()
         .args(["remove", "linux-workspaces-setup@local"])
-        .env("CURRENT", "['a', 'linux-workspaces-setup@local']")
+        .env("WS_CURRENT", "['a', 'linux-workspaces-setup@local']")
         .output()
         .expect("remove");
     assert!(removed.status.success());

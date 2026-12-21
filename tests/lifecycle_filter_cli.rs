@@ -9,7 +9,7 @@ fn filter_fragment_matches_original() {
     for current in ["['keep', 'albert-aring', 'prefix-albert-aring', 'second']"] {
         let output = Command::new(env!("CARGO_BIN_EXE_wss-tools"))
             .args(["remove-containing", "albert-aring"])
-            .env("CURRENT", current)
+            .env("WS_CURRENT", current)
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(0));
@@ -18,7 +18,7 @@ fn filter_fragment_matches_original() {
     for current in ["", "not a list"] {
         let output = Command::new(env!("CARGO_BIN_EXE_wss-tools"))
             .args(["remove-containing", "albert-aring"])
-            .env("CURRENT", current)
+            .env("WS_CURRENT", current)
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(0));
@@ -30,13 +30,13 @@ fn filter_fragment_matches_original() {
     ] {
         let rejected = Command::new(env!("CARGO_BIN_EXE_wss-tools"))
             .args(args)
-            .env("CURRENT", "['keep', 'albert-aring']")
+            .env("WS_CURRENT", "['keep', 'albert-aring']")
             .output()
             .unwrap();
         assert_eq!(rejected.status.code(), Some(2));
         let observation = Command::new(env!("CARGO_BIN_EXE_wss-tools"))
             .args(["append", "keep"])
-            .env("CURRENT", "['keep', 'albert-aring']")
+            .env("WS_CURRENT", "['keep', 'albert-aring']")
             .output()
             .unwrap();
         assert_eq!(observation.status.code(), Some(0));

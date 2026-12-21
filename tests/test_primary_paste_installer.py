@@ -26,20 +26,20 @@ def paste_host(tmp_path):
     commands.mkdir()
     mocks = {
         "id": 'case "${1:-}" in -un) printf "%s\\n" "$USER";; -u|-g) echo 1001;; esac',
-        "getent": 'printf "%s:x:1001:1001:Test:%s:/bin/bash\\n" "$USER" "$FIXTURE_HOME"',
-        "apt": 'printf "apt %s\\n" "$*" >> "$FIXTURE_CALLS"; exit 1',
-        "dpkg": 'test "${FIXTURE_DEFER:-0}" = 0',
+        "getent": 'printf "%s:x:1001:1001:Test:%s:/bin/bash\\n" "$USER" "$WS_FIXTURE_HOME"',
+        "apt": 'printf "apt %s\\n" "$*" >> "$WS_FIXTURE_CALLS"; exit 1',
+        "dpkg": 'test "${WS_FIXTURE_DEFER:-0}" = 0',
         "git": (
-            'printf "git %s\\n" "$*" >> "$FIXTURE_CALLS"\n'
-            'case " $* " in *" fetch "*) test "${FIXTURE_FETCH_FAIL:-0}" = 0;; esac'
+            'printf "git %s\\n" "$*" >> "$WS_FIXTURE_CALLS"\n'
+            'case " $* " in *" fetch "*) test "${WS_FIXTURE_FETCH_FAIL:-0}" = 0;; esac'
         ),
         "make": (
-            'printf "make %s\\n" "$*" >> "$FIXTURE_CALLS"\n'
+            'printf "make %s\\n" "$*" >> "$WS_FIXTURE_CALLS"\n'
             'test "$1" = -C || exit 1\n'
             'printf "#!/bin/sh\\nexit 0\\n" > "$2/xmousepasteblock"\n'
             'chmod 755 "$2/xmousepasteblock"'
         ),
-        "systemctl": 'printf "systemctl %s\\n" "$*" >> "$FIXTURE_CALLS"',
+        "systemctl": 'printf "systemctl %s\\n" "$*" >> "$WS_FIXTURE_CALLS"',
     }
     for command, body in mocks.items():
         script = commands / command
@@ -53,9 +53,9 @@ def paste_host(tmp_path):
         SUDO_USER="",
         XDG_SESSION_TYPE="x11",
         XDG_STATE_HOME=str(home / ".local/state"),
-        WORKSPACE_SETUP_LOG_DIR=str(tmp_path / "installer-log"),
-        FIXTURE_HOME=str(home),
-        FIXTURE_CALLS=str(log),
+        WS_LOG_DIR=str(tmp_path / "installer-log"),
+        WS_FIXTURE_HOME=str(home),
+        WS_FIXTURE_CALLS=str(log),
     )
     result = (home, log, env)
     print(f"home={home}, log={log}, environment_keys={tuple(env)}")
@@ -78,9 +78,9 @@ def test_selected_primary_paste_lifecycle(paste_host, mode):
         binary.write_text("user-installed binary\n", encoding="utf-8")
         binary.chmod(0o755)
     elif mode == "fetch-failure":
-        env["FIXTURE_FETCH_FAIL"] = "1"
+        env["WS_FIXTURE_FETCH_FAIL"] = "1"
     elif mode == "deferred":
-        env["FIXTURE_DEFER"] = "1"
+        env["WS_FIXTURE_DEFER"] = "1"
 
     result = subprocess.run(
         ["bash", "install.sh", "--select", "primary_paste_block"],

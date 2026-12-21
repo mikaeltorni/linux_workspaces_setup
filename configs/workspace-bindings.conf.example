@@ -10,11 +10,11 @@
 # Modifier names (case-insensitive): super/win, ctrl/control, alt, shift, meta, hyper.
 # Bare keysyms such as Print, Tab or aring (the Å key) need no modifier.
 
-WORKSPACE_SWITCH_BINDINGS='1:super+z|2:super+x|3:super+c|4:super+a|5:super+q|6:super+w|7:super+e|8:super+r'
-WORKSPACE_MOVE_BINDINGS='1:super+shift+z|2:super+shift+x|3:super+shift+c|4:super+shift+a|5:super+shift+q|6:super+shift+w|7:super+shift+e|8:super+shift+r'
+WS_SWITCH_BINDINGS='1:super+z|2:super+x|3:super+c|4:super+a|5:super+q|6:super+w|7:super+e|8:super+r'
+WS_MOVE_BINDINGS='1:super+shift+z|2:super+shift+x|3:super+shift+c|4:super+shift+a|5:super+shift+q|6:super+shift+w|7:super+shift+e|8:super+shift+r'
 # Albert launcher toggle (component: albert). Default is the Å key (keysym
-# 'aring'); set any accelerator, e.g. ALBERT_TOGGLE_BINDING='super+space'.
-ALBERT_TOGGLE_BINDING='aring'
-ALBERT_TOGGLE_COMMAND='albert toggle'
+# 'aring'); set any accelerator, e.g. WS_ALBERT_TOGGLE_BINDING='super+space'.
+WS_ALBERT_TOGGLE_BINDING='aring'
+WS_ALBERT_TOGGLE_COMMAND='albert toggle'
 
-WORKSPACE_COUNT=8
+WS_COUNT=8

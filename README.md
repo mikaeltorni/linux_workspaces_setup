@@ -100,7 +100,7 @@ workspace-specific file before running the installer:
 mkdir -p "$HOME/.config/linux-workspaces-setup"
 cp ~/projects/linux_workspaces_setup/configs/workspace-bindings.conf.example \
   "$HOME/.config/linux-workspaces-setup/workspace-bindings.conf"
-# Keep the WORKSPACE_*_BINDINGS lines aligned with linux_hotkey_setup.
+# Keep the WS_*_BINDINGS lines aligned with linux_hotkey_setup.
 bash ~/projects/linux_workspaces_setup/install.sh
 ```
 
@@ -111,10 +111,10 @@ accept either the friendly `super+z` form you can just type, or GNOME's native
 like `Print`, `Tab`, or `aring` (the Å key) need no modifier:
 
 ```bash
-WORKSPACE_SWITCH_BINDINGS='1:super+z|2:super+x'
-WORKSPACE_MOVE_BINDINGS='1:super+shift+z|2:super+shift+x'
+WS_SWITCH_BINDINGS='1:super+z|2:super+x'
+WS_MOVE_BINDINGS='1:super+shift+z|2:super+shift+x'
 # Albert launcher toggle (default is the Å key):
-ALBERT_TOGGLE_BINDING='super+space'
+WS_ALBERT_TOGGLE_BINDING='super+space'
 ```
 
 This repository configures the Super+U send-mode target keys and the no-switch
@@ -142,7 +142,7 @@ All UUIDs are appended to `org.gnome.shell enabled-extensions`.
 ### Built-in app rules
 
 `app-rules@local` reads `~/.config/app-rules/user-rules.json` (installer-owned;
-override with `APP_RULES_USER_RULES_FILE`) and ships these built-in rules:
+override with `WS_APP_RULES_USER_RULES_FILE`) and ships these built-in rules:
 
 | App | Workspace | Monitor |
 |---|---|---|
@@ -162,9 +162,9 @@ application-list` entries `desktop:id:N` in standalone mode (GitKraken/SmartGit 
 
 The Albert toggle is a GNOME custom keybinding at
 `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/albert-aring/`
-with keys `name` (`ALBERT_TOGGLE_NAME`, default `Albert Toggle`), `command`
-(`ALBERT_TOGGLE_COMMAND`, default `albert toggle`), and `binding`
-(`ALBERT_TOGGLE_BINDING`, default `aring` — the Å key).
+with keys `name` (`WS_ALBERT_TOGGLE_NAME`, default `Albert Toggle`), `command`
+(`WS_ALBERT_TOGGLE_COMMAND`, default `albert toggle`), and `binding`
+(`WS_ALBERT_TOGGLE_BINDING`, default `aring` — the Å key).
 
 ### Helper commands and queries
 
@@ -173,18 +173,59 @@ with keys `name` (`ALBERT_TOGGLE_NAME`, default `Albert Toggle`), `command`
   [--managed-sticky] [--managed-monitors] [--legacy-defaults …]` — merges
   workspace/monitor/sticky rules into `user-rules.json` without overwriting the
   other dimension.
-- `wss-tools append|remove <value>` (CURRENT env) — edit gsettings string arrays.
+- `wss-tools append|remove <value>` (WS_CURRENT env) — edit gsettings string arrays.
 - Installer queries: `--list-selected-app-workspaces`, `--list-selected-sticky-apps`,
-  `--list-selected-app-monitors` (master-menu handoff via `SELECTED_*` /
-  `MANAGED_*` variables).
-- `AUTOMATIC_WINDOW_TILING_BINDING` (default `<Super>t`) delegates the tiling
+  `--list-selected-app-monitors` (master-menu handoff via `WS_SELECTED_*` /
+  `WS_MANAGED_*` variables).
+- `AWT_BINDING` (default `<Super>t`) delegates the tiling
   binding to the sibling `linux_automatic_window_tiling` installer.
 - Config file: `~/.config/linux-workspaces-setup/workspace-bindings.conf`
-  (override `WORKSPACE_BINDING_CONFIG`, skip with `SKIP_WORKSPACE_BINDING_CONFIG=1`);
-  `WORKSPACE_COUNT` defaults to 8.
+  (override `WS_BINDING_CONFIG`, skip with `WS_SKIP_WORKSPACE_BINDING_CONFIG=1`);
+  `WS_COUNT` defaults to 8.
 - `xmousepasteblock.service` (X11 primary-paste blocker) is installed by the
   `primary_paste_block` component from a pinned upstream commit
   (`c4ee870d…`) into `~/.local/bin/xmousepasteblock`.
+
+## Environment variables
+
+Environment variables owned by this repository (all prefixed `WS_`). The
+installer reads them from its own process environment; it never writes them
+into the user's shell rc files, `/etc/environment`, or systemd units, so there
+is nothing to overwrite on the target system.
+
+| Variable | Default | Where read | Meaning |
+| --- | --- | --- | --- |
+| `WS_BINDING_CONFIG` | `$WS_CONFIG_DIR/workspace-bindings.conf` | `install.sh` (`${WS_BINDING_CONFIG:-}`) | Binding config file to source (skip with `WS_SKIP_WORKSPACE_BINDING_CONFIG=1`). |
+| `WS_SKIP_WORKSPACE_BINDING_CONFIG` | `0` | `install.sh` | `1` skips sourcing the binding config. |
+| `WS_CONFIG_DIR` | repo `configs/` | `install.sh`, `lib/workspace_setup.sh` (`${WS_CONFIG_DIR:-}`) | Config directory (env override). |
+| `WS_SWITCH_BINDINGS` / `WS_MOVE_BINDINGS` | built-in defaults | `install.sh`, `lib/workspace_setup.sh` (`${WS_..._BINDINGS:-}`) | `INDEX:ACCELERATOR` pipe lists for workspace switch/move keys. |
+| `WS_COUNT` | `8` | `lib/workspace_setup.sh` (`${WS_COUNT:=8}`) | Number of workspaces to configure. |
+| `WS_HOTKEY_CONFIG` | `~/.config/linux-hotkey-setup/workspace-hotkeys.conf` | `lib/workspace_setup.sh` (`${WS_HOTKEY_CONFIG:-}`) | Hotkey-repo config whose typed fields are imported. |
+| `WS_ALBERT_TOGGLE_BINDING` / `WS_ALBERT_TOGGLE_COMMAND` / `WS_ALBERT_TOGGLE_NAME` | `aring` / `albert toggle` / `Albert Toggle` | `lib/workspace_setup.sh` (`${WS_ALBERT_...:-}`) | Albert launcher toggle keybinding, command and name. |
+| `WS_APP_RULES_BIN` | repo `dist/app-rules-tools` | `lib/app_rules_bin.sh` (`${WS_APP_RULES_BIN:-}`, exported) | Prebuilt app-rules helper binary override. |
+| `WS_APP_RULES_TARGET_BIN` | `~/.local/bin/app-rules-rules` | `lib/app_rules_bin.sh` (exported) | Installed path of the app-rules helper. |
+| `WS_APP_RULES_USER_RULES_FILE` | `~/.config/app-rules/user-rules.json` | `install.sh`, `lib/workspace_setup.sh` (`${WS_APP_RULES_USER_RULES_FILE:-}`) | User rules file for the app-rules extension. |
+| `WS_SELECTED_STICKY_APPS` / `WS_SELECTED_APP_WORKSPACES` / `WS_SELECTED_APP_MONITORS` | unset | `lib/workspace_setup.sh` (`${WS_SELECTED_...:-}`) | Menu selections passed to the app-rules writer. |
+| `WS_MANAGED_APP_WORKSPACES` / `WS_MANAGED_STICKY_APPS` / `WS_MANAGED_APP_MONITORS` | unset | `lib/workspace_setup.sh` (`${WS_MANAGED_...:-}`) | Existing selections preserved on reconfigure. |
+| `WS_AUTO_MOVE_WINDOWS_GIT_URL` | gnome-shell-extensions repo URL | `lib/workspace_setup.sh` (`${WS_AUTO_MOVE_WINDOWS_GIT_URL:-}`) | Clone URL for the auto-move-windows extension. |
+| `WS_BIN` | repo `dist/wss-tools` | `lib/wss_bin.sh` (`${WS_BIN:-}`, exported) | Prebuilt `wss-tools` helper override. |
+| `WS_RUST_IMAGE` | `rust:1.99.1-bookworm` | `scripts/build_wss_tools.sh` (`${WS_RUST_IMAGE:-}`) | Container image for the build fallback. |
+| `WS_LOG_DIR` | repo `.log/` | `lib/workspace_setup.sh` (`${WS_LOG_DIR:=}`) and `src/logging.rs` (`env::var("WS_LOG_DIR")`) | Log directory for installer and helper; formerly `WORKSPACE_SETUP_LOG_DIR` / `LINUX_WORKSPACES_SETUP_LOG_DIR`. |
+| `WS_LOG_FILE` | `$WS_LOG_DIR/install.log` | `lib/workspace_setup.sh` (`${WS_LOG_FILE:-}`) | Installer log file. |
+| `WS_DIR` / `WS_LIB_DIR` | repo root / `lib/` | `lib/wss_bin.sh`, `lib/app_rules_bin.sh` (`${WS_DIR:-}`) | Repository checkout paths. |
+| `WS_CURRENT` | empty | `src/gsettings_strv.rs` (`env::var("WS_CURRENT")`), set by `lib/workspace_setup.sh` / `lib/lifecycle.sh` | Existing gsettings string-array passed to `wss-tools`. |
+
+Cross-repo references renamed to the owning repo's prefix: `AWT_BINDING`
+(formerly `AUTOMATIC_WINDOW_TILING_BINDING`, owned by
+`linux_automatic_window_tiling`), `AWT_DIR` (formerly
+`AUTOMATIC_WINDOW_TILING_DIR`, path to that sibling checkout) and
+`MWH_EXTENSION_ID` (formerly `MONITOR_WINDOW_HOTKEYS_EXTENSION_ID`, owned by
+`linux_monitor_window_hotkeys`). Test-only fixtures are `WS_`-prefixed as well
+(`WS_FIXTURE_*`, `WS_PYTHON_SENTINEL`, `WS_SUPER_ARROW_MOVE_BINDINGS`). The
+`WORKSPACE_SWITCH_<n>` / `WORKSPACE_MOVE_MODIFIER` strings in
+`load_hotkey_workspace_binding_config` are field names of the shared
+`linux-hotkey-setup` config file, not environment variables, and are
+intentionally unchanged.
 
 ## Run tests
 

@@ -141,7 +141,7 @@ fn parse_cli(args: &[String]) -> Option<(Action, &str)> {
     Some((action, &args[1]))
 }
 
-/// Delegate GSettings CLI operations using CURRENT from the environment.
+/// Delegate GSettings CLI operations using WS_CURRENT from the environment.
 /// Parameters: none.
 /// Returns: zero with serialized array, two for invalid command shape.
 pub fn run_cli() -> i32 {
@@ -151,7 +151,7 @@ pub fn run_cli() -> i32 {
         eprintln!("Usage: wss-tools append|remove|remove-containing <value>");
         return 2;
     };
-    let current = env::var("CURRENT").unwrap_or_default();
+    let current = env::var("WS_CURRENT").unwrap_or_default();
     logging::info(format!("wss-tools {} value={value}", args[0]));
     let result = match action {
         Action::Append => append_strv(Some(&current), value),

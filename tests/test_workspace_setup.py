@@ -35,7 +35,7 @@ def test_exports_expected_workspace_functions():
         """
 set -euo pipefail
 SCRIPT_DIR={script_dir!r}
-CONFIG_DIR={config_dir!r}
+WS_CONFIG_DIR={config_dir!r}
 TARGET_USER=$(id -un)
 TARGET_HOME=/tmp/linux-workspaces-test-home
 source lib/workspace_setup.sh
@@ -67,7 +67,7 @@ first_existing_desktop() {{
 }}
 remove_gsettings_list() {{ :; }}
 append_gsettings_list() {{ printf '%s\\n' "$3"; }}
-unset MANAGED_APP_WORKSPACES SELECTED_APP_WORKSPACES
+unset WS_MANAGED_APP_WORKSPACES WS_SELECTED_APP_WORKSPACES
 configure_auto_move_windows
 """.format(home=str(Path(td) / "home")),
             env=_sticky_env(td),
@@ -87,8 +87,8 @@ def test_monkeytype_auto_move_pins_both_desktop_ids_to_workspace_seven():
         with tempfile.TemporaryDirectory() as td:
             env = _sticky_env(td)
             if managed:
-                env["MANAGED_APP_WORKSPACES"] = "|".join(monkeytype_ids)
-                env["SELECTED_APP_WORKSPACES"] = "|".join(monkeytype_ids) + "=1"
+                env["WS_MANAGED_APP_WORKSPACES"] = "|".join(monkeytype_ids)
+                env["WS_SELECTED_APP_WORKSPACES"] = "|".join(monkeytype_ids) + "=1"
             proc = run_bash(
                 """
 set -euo pipefail
@@ -166,11 +166,11 @@ exit 0
                 "PATH": f"{bin_dir}:{env.get('PATH', '')}",
                 "TARGET_USER": os.environ["USER"],
                 "TARGET_HOME": str(home),
-                "CONFIG_DIR": str(ROOT_DIR / "configs"),
+                "WS_CONFIG_DIR": str(ROOT_DIR / "configs"),
                 "SESSION_TYPE": "x11",
-                "WORKSPACE_SWITCH_BINDINGS": "1:<Super>Z|2:<Super>X",
-                "WORKSPACE_MOVE_BINDINGS": "1:<Super><Shift>z|2:<Super><Shift>x",
-                "SUPER_ARROW_MOVE_BINDINGS": "move-to-workspace-left:<Super><Shift>Left",
+                "WS_SWITCH_BINDINGS": "1:<Super>Z|2:<Super>X",
+                "WS_MOVE_BINDINGS": "1:<Super><Shift>z|2:<Super><Shift>x",
+                "WS_SUPER_ARROW_MOVE_BINDINGS": "move-to-workspace-left:<Super><Shift>Left",
             }
         )
 
@@ -212,9 +212,9 @@ def test_workspace_send_extension_bindings_are_derived_from_workspace_config():
                 "PATH": f"{bin_dir}:{env.get('PATH', '')}",
                 "TARGET_USER": os.environ["USER"],
                 "TARGET_HOME": str(home),
-                "CONFIG_DIR": str(ROOT_DIR / "configs"),
-                "WORKSPACE_SWITCH_BINDINGS": "1:<Super>Z|2:<Super>X",
-                "WORKSPACE_MOVE_BINDINGS": "1:<Super><Shift>Z|2:<Super><Shift>X",
+                "WS_CONFIG_DIR": str(ROOT_DIR / "configs"),
+                "WS_SWITCH_BINDINGS": "1:<Super>Z|2:<Super>X",
+                "WS_MOVE_BINDINGS": "1:<Super><Shift>Z|2:<Super><Shift>X",
             }
         )
 
@@ -247,12 +247,12 @@ def test_workspace_extension_imports_typed_hotkey_fields(tmp_path):
 set -euo pipefail
 TARGET_USER=$(id -un)
 TARGET_HOME={str(tmp_path)!r}
-WORKSPACE_COUNT=2
-WORKSPACE_HOTKEY_CONFIG={str(config)!r}
+WS_COUNT=2
+WS_HOTKEY_CONFIG={str(config)!r}
 source {str(HOTKEY_CAPTURE)!r}
 source lib/workspace_setup.sh
 load_hotkey_workspace_binding_config
-printf '%s\n' "$WORKSPACE_SWITCH_BINDINGS" "$WORKSPACE_MOVE_BINDINGS"
+printf '%s\n' "$WS_SWITCH_BINDINGS" "$WS_MOVE_BINDINGS"
 """
     )
     assert proc.returncode == 0, proc.stderr
@@ -312,8 +312,8 @@ def test_friendly_workspace_bindings_apply_to_extension_send_mode():
                 "PATH": f"{bin_dir}:{env.get('PATH', '')}",
                 "TARGET_USER": os.environ["USER"],
                 "TARGET_HOME": str(home),
-                "CONFIG_DIR": str(ROOT_DIR / "configs"),
-                "WORKSPACE_SWITCH_BINDINGS": "1:super+z|2:super+x",
+                "WS_CONFIG_DIR": str(ROOT_DIR / "configs"),
+                "WS_SWITCH_BINDINGS": "1:super+z|2:super+x",
             }
         )
 
@@ -370,8 +370,8 @@ def test_albert_binding_uses_configured_accelerator():
                 "PATH": f"{bin_dir}:{env.get('PATH', '')}",
                 "TARGET_USER": os.environ["USER"],
                 "TARGET_HOME": str(home),
-                "CONFIG_DIR": str(ROOT_DIR / "configs"),
-                "ALBERT_TOGGLE_BINDING": "super+space",
+                "WS_CONFIG_DIR": str(ROOT_DIR / "configs"),
+                "WS_ALBERT_TOGGLE_BINDING": "super+space",
             }
         )
 
@@ -396,8 +396,8 @@ def test_workspace_assets_and_delegation_are_present():
     assert not (ROOT_DIR / "configs/window-hotkeys/ctrl_back_event_state.py").exists()
     assert not (ROOT_DIR / "configs/window-hotkeys/input_device_paths.py").exists()
     setup = (ROOT_DIR / "lib/workspace_setup.sh").read_text(encoding="utf-8")
-    assert "AUTOMATIC_WINDOW_TILING_BINDING:-<Super>t" in setup
-    assert 'bash "$installer" "$AUTOMATIC_WINDOW_TILING_BINDING"' in setup
+    assert "AWT_BINDING:-<Super>t" in setup
+    assert 'bash "$installer" "$AWT_BINDING"' in setup
 
 
 def test_duplicate_pointer_tiler_is_not_a_workspace_component():
@@ -444,7 +444,7 @@ def test_workspace_setup_logging_is_centralized_and_best_effort():
             {
                 "TARGET_USER": os.environ["USER"],
                 "TARGET_HOME": str(Path(td) / "home"),
-                "WORKSPACE_SETUP_LOG_DIR": str(Path(td) / ".log"),
+                "WS_LOG_DIR": str(Path(td) / ".log"),
             }
         )
 
@@ -467,24 +467,24 @@ log_warn "recoverable warning"
 
 def _sticky_env(td: str) -> dict[str, str]:
     env = os.environ.copy()
-    env["WORKSPACE_SETUP_LOG_DIR"] = str(Path(td) / ".log")
+    env["WS_LOG_DIR"] = str(Path(td) / ".log")
     return env
 
 
 def test_sticky_rules_written_from_master_selection():
-    """MANAGED_STICKY_APPS set -> the [p] selection is serialized as JSON rules."""
+    """WS_MANAGED_STICKY_APPS set -> the [p] selection is serialized as JSON rules."""
     with tempfile.TemporaryDirectory() as td:
         rules_file = Path(td) / "user-rules.json"
         proc = run_bash(
             f"""
 set -euo pipefail
 SCRIPT_DIR={str(ROOT_DIR)!r}
-CONFIG_DIR={str(ROOT_DIR / "configs")!r}
+WS_CONFIG_DIR={str(ROOT_DIR / "configs")!r}
 TARGET_USER=$(id -un)
 TARGET_HOME={td!r}
-export APP_RULES_USER_RULES_FILE={str(rules_file)!r}
-export MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop;vlc.desktop'
-export SELECTED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
+export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
+export WS_MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop;vlc.desktop'
+export WS_SELECTED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
 source lib/workspace_setup.sh
 write_app_rules_sticky_rules >/dev/null
 """,
@@ -507,12 +507,12 @@ def test_sticky_rules_empty_selection_writes_empty_authority_file():
             f"""
 set -euo pipefail
 SCRIPT_DIR={str(ROOT_DIR)!r}
-CONFIG_DIR={str(ROOT_DIR / "configs")!r}
+WS_CONFIG_DIR={str(ROOT_DIR / "configs")!r}
 TARGET_USER=$(id -un)
 TARGET_HOME={td!r}
-export APP_RULES_USER_RULES_FILE={str(rules_file)!r}
-export MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
-export SELECTED_STICKY_APPS=''
+export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
+export WS_MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
+export WS_SELECTED_STICKY_APPS=''
 source lib/workspace_setup.sh
 write_app_rules_sticky_rules >/dev/null
 """,
@@ -525,7 +525,7 @@ write_app_rules_sticky_rules >/dev/null
 
 
 def test_sticky_rules_untouched_without_master_env():
-    """A standalone run (MANAGED_STICKY_APPS unset) must keep the existing file."""
+    """A standalone run (WS_MANAGED_STICKY_APPS unset) must keep the existing file."""
     with tempfile.TemporaryDirectory() as td:
         rules_file = Path(td) / "user-rules.json"
         rules_file.write_text('{"rules": [{"appIds": ["x.desktop"], "sticky": true}]}')
@@ -533,11 +533,11 @@ def test_sticky_rules_untouched_without_master_env():
             f"""
 set -euo pipefail
 SCRIPT_DIR={str(ROOT_DIR)!r}
-CONFIG_DIR={str(ROOT_DIR / "configs")!r}
+WS_CONFIG_DIR={str(ROOT_DIR / "configs")!r}
 TARGET_USER=$(id -un)
 TARGET_HOME={td!r}
-export APP_RULES_USER_RULES_FILE={str(rules_file)!r}
-unset MANAGED_STICKY_APPS SELECTED_STICKY_APPS
+export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
+unset WS_MANAGED_STICKY_APPS WS_SELECTED_STICKY_APPS
 source lib/workspace_setup.sh
 write_app_rules_sticky_rules >/dev/null
 """,
@@ -767,14 +767,14 @@ def _neutralize_github_fallback(tmp: Path) -> str:
 
 def _auto_move_script(home: Path, bare: Path, pin_fn: str) -> str:
     """Build the bash script exercising install_auto_move_windows_extension.
-    Parameters: home - TARGET_HOME; bare - AUTO_MOVE_WINDOWS_GIT_URL; pin_fn - override body for auto_move_windows_pin_sha (empty keeps the real map).
+    Parameters: home - TARGET_HOME; bare - WS_AUTO_MOVE_WINDOWS_GIT_URL; pin_fn - override body for auto_move_windows_pin_sha (empty keeps the real map).
     Returns: the bash script string.
     """
     print(f"home={home!r}, bare={bare!r}, pin_fn={pin_fn!r}")
     script = """
 set -uo pipefail
 SCRIPT_DIR=__ROOT__
-CONFIG_DIR=__CONFIG__
+WS_CONFIG_DIR=__CONFIG__
 TARGET_USER=$(id -un)
 TARGET_HOME=__HOME__
 source lib/workspace_setup.sh
@@ -784,7 +784,7 @@ apt_update_once() { :; }
 run_as_target() { "$@"; }
 msg() { echo "$*"; }
 __PINFN__
-AUTO_MOVE_WINDOWS_GIT_URL=__BARE__
+WS_AUTO_MOVE_WINDOWS_GIT_URL=__BARE__
 install_auto_move_windows_extension
 rc=$?
 marker="$TARGET_HOME/.local/share/gnome-shell/extensions/auto-move-windows@gnome-shell-extensions.gcampax.github.com/marker.txt"
@@ -802,7 +802,7 @@ def test_auto_move_windows_pin_map_matches_upstream_ls_remote():
         """
 set -euo pipefail
 SCRIPT_DIR={sd!r}
-CONFIG_DIR={cd!r}
+WS_CONFIG_DIR={cd!r}
 TARGET_USER=$(id -un)
 TARGET_HOME=/tmp/wss-pin-map-home
 source lib/workspace_setup.sh

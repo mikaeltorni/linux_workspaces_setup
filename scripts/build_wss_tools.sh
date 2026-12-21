@@ -19,7 +19,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$REPO_ROOT/dist"
 BIN_NAME=wss-tools
 PRINT_ONLY=0
-RUST_IMAGE="${WSS_RUST_IMAGE:-rust:1.99.1-bookworm}"
+RUST_IMAGE="${WS_RUST_IMAGE:-rust:1.99.1-bookworm}"
 
 log() { printf '[build_wss_tools] %s\n' "$*" >&2; }
 

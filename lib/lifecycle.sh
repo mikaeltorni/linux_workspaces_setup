@@ -20,7 +20,7 @@ ws_mediakeys_has() {
 ws_mediakeys_drop() {
   local frag="$1" current filtered
   current="$(run_as_target gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || printf '[]')"
-  filtered="$(CURRENT="$current" wss_bin remove-containing "$frag")" || return 1
+  filtered="$(WS_CURRENT="$current" wss_bin remove-containing "$frag")" || return 1
   run_as_target gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$filtered" 2>/dev/null || true
 }
 

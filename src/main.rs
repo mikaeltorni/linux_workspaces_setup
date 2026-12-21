@@ -1,7 +1,7 @@
 //! `wss-tools` — workspace installer helpers.
 //!
 //! ```text
-//! CURRENT="['a']" wss-tools append monitor-window-hotkeys@local
+//! WS_CURRENT="['a']" wss-tools append monitor-window-hotkeys@local
 //! ```
 
 mod gsettings_strv;
