@@ -232,6 +232,7 @@ intentionally unchanged.
 ```bash
 bash -n install.sh; for f in lib/*.sh; do bash -n "$f"; done
 cargo test
+bash tests/test_build_target_dir.sh
 python3 -m pytest tests
 ```
 

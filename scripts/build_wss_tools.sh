@@ -116,9 +116,9 @@ build_with_cargo() {
   (
     cd "$REPO_ROOT"
     cargo build --locked --release --bin "$BIN_NAME"
+    mkdir -p "$DIST_DIR"
+    install -m 0755 "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME" "$DIST_BIN"
   )
-  mkdir -p "$DIST_DIR"
-  install -m 0755 "$TARGET_BIN" "$DIST_BIN"
 }
 
 container_engine() {
