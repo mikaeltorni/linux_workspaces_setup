@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Tests for scripts/app_rules_rules.py, the user-rules.json serializer.
+"""Tests for the native app-rules-rules helper, the user-rules.json serializer.
 
 The file carries two independent installer dimensions - "keep on all
 workspaces" ([p]) and "open on monitor N" ([m]) - so the merge behaviour, not
 just the JSON shape, is what these tests pin down.
 """
 
+import functools
 import json
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT_DIR / "scripts" / "app_rules_rules.py"
+BUILD_HELPER = ROOT_DIR / "scripts" / "build_wss_tools.sh"
 SPOTIFY = "spotify.desktop|spotify_spotify.desktop"
 DISCORD = "discord.desktop|discord_discord.desktop"
 # isc_list_monitors rows: number connector name primary x y width height.
@@ -21,6 +21,23 @@ LAYOUT = (
     "1\tDP-4\tSamsung Electric Company 32\t1\t0\t0\t3840\t2160\n"
     "2\tHDMI-0\tLG Electronics 27\t0\t3840\t0\t2560\t1440\n"
 )
+
+
+@functools.cache
+def native_helper():
+    """Build the helper once through the installer's own build script.
+
+    Parameters: none.
+    Returns: the absolute path of the app-rules-rules executable.
+    """
+    print("parameters=none")
+    built = subprocess.run(
+        ["bash", str(BUILD_HELPER), "--bin", "app-rules-rules", "--print"],
+        capture_output=True, text=True, check=True,
+    )
+    result = built.stdout.strip().splitlines()[-1]
+    print(result)
+    return result
 
 
 def run_script(path, *args):
@@ -34,7 +51,7 @@ def run_script(path, *args):
         subprocess.CompletedProcess: The finished process, output captured.
     """
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--file", str(path), *args],
+        [native_helper(), "--file", str(path), *args],
         capture_output=True,
         text=True,
         check=False,
