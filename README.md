@@ -204,10 +204,10 @@ is nothing to overwrite on the target system.
 | `WS_ALBERT_TOGGLE_BINDING` / `WS_ALBERT_TOGGLE_COMMAND` / `WS_ALBERT_TOGGLE_NAME` | `aring` / `albert toggle` / `Albert Toggle` | `lib/workspace_setup.sh` (`${WS_ALBERT_...:-}`) | Albert launcher toggle keybinding, command and name. |
 | `WS_APP_RULES_BIN` | repo `dist/app-rules-tools` | `lib/app_rules_bin.sh` (`${WS_APP_RULES_BIN:-}`, exported) | Prebuilt app-rules helper binary override. |
 | `WS_APP_RULES_TARGET_BIN` | `~/.local/bin/app-rules-rules` | `lib/app_rules_bin.sh` (exported) | Installed path of the app-rules helper. |
-| `WS_APP_RULES_USER_RULES_FILE` | `~/.config/app-rules/user-rules.json` | `install.sh`, `lib/workspace_setup.sh` (`${WS_APP_RULES_USER_RULES_FILE:-}`) | User rules file for the app-rules extension. |
+| `WS_APP_RULES_USER_RULES_FILE` | `~/.config/app-rules/user-rules.json` | `install.sh`, `lib/app_rules_setup.sh` (`${WS_APP_RULES_USER_RULES_FILE:-}`) | User rules file for the app-rules extension. |
 | `WS_SELECTED_STICKY_APPS` / `WS_SELECTED_APP_WORKSPACES` / `WS_SELECTED_APP_MONITORS` | unset | `lib/workspace_setup.sh` (`${WS_SELECTED_...:-}`) | Menu selections passed to the app-rules writer. |
 | `WS_MANAGED_APP_WORKSPACES` / `WS_MANAGED_STICKY_APPS` / `WS_MANAGED_APP_MONITORS` | unset | `lib/workspace_setup.sh` (`${WS_MANAGED_...:-}`) | Existing selections preserved on reconfigure. |
-| `WS_AUTO_MOVE_WINDOWS_GIT_URL` | gnome-shell-extensions repo URL | `lib/workspace_setup.sh` (`${WS_AUTO_MOVE_WINDOWS_GIT_URL:-}`) | Clone URL for the auto-move-windows extension. |
+| `WS_AUTO_MOVE_WINDOWS_GIT_URL` | gnome-shell-extensions repo URL | `lib/auto_move_windows.sh` (`${WS_AUTO_MOVE_WINDOWS_GIT_URL:-}`) | Clone URL for the auto-move-windows extension. |
 | `WS_BIN` | repo `dist/wss-tools` | `lib/wss_bin.sh` (`${WS_BIN:-}`, exported) | Prebuilt `wss-tools` helper override. |
 | `WS_RUST_IMAGE` | `rust:1.99.1-bookworm` | `scripts/build_wss_tools.sh` (`${WS_RUST_IMAGE:-}`) | Container image for the build fallback. |
 | `WS_LOG_DIR` | repo `.log/` | `lib/workspace_setup.sh` (`${WS_LOG_DIR:=}`) and `src/logging.rs` (`env::var("WS_LOG_DIR")`) | Log directory for installer and helper; formerly `WORKSPACE_SETUP_LOG_DIR` / `LINUX_WORKSPACES_SETUP_LOG_DIR`. |
@@ -230,7 +230,7 @@ intentionally unchanged.
 ## Run tests
 
 ```bash
-bash -n install.sh lib/workspace_setup.sh lib/lifecycle.sh
+bash -n install.sh; for f in lib/*.sh; do bash -n "$f"; done
 cargo test
 python3 -m pytest tests
 ```
