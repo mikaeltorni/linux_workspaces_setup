@@ -9,7 +9,7 @@ It adds a numbered popup when you change workspace, opens chosen apps on chosen
 workspaces and monitors, and sets the keys that send a window to another workspace.
 Install all of it or only the parts you want.
 
-[![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_workspaces_setup)](https://github.com/mikaeltorni/linux_workspaces_setup/commits/main)
+[![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_workspaces_setup)](https://github.com/mikaeltorni/linux_workspaces_setup/commits/master)
 [![Commit activity](https://img.shields.io/github/commit-activity/m/mikaeltorni/linux_workspaces_setup)](https://github.com/mikaeltorni/linux_workspaces_setup/graphs/commit-activity)
 [![Issues](https://img.shields.io/github/issues/mikaeltorni/linux_workspaces_setup)](https://github.com/mikaeltorni/linux_workspaces_setup/issues)
 
