@@ -67,6 +67,11 @@ bash install.sh --uninstall workspace_popup
 If a component needs a missing system package, the installer prints the command to
 run with `sudo` and leaves that part out. Run the same selection again afterwards.
 
+To update every installed component you use, list their IDs after `--reconfigure`,
+separated by commas. Load an updated extension the same way as after installing. See
+[what uninstalling removes](docs/installer.md#what-uninstalling-removes) for what
+each component leaves behind.
+
 ## Component selection
 
 All components are on by default. Join several IDs with commas, for example
@@ -79,7 +84,7 @@ All components are on by default. Join several IDs with commas, for example
 | `auto_move_windows` | Uses GNOME's Auto Move Windows extension for workspace placement |
 | `workspace_send_mode` | Sets the send-to-workspace keys |
 | `automatic_window_tiling` | Runs the sibling tiling installer |
-| `albert` | Adds a shortcut that toggles the Albert launcher |
+| `albert` | Adds a shortcut that toggles the Albert launcher; install Albert yourself |
 | `primary_paste_block` | [Blocks middle-click paste](docs/installer.md#primary-paste-blocker) on X11 |
 
 See the [installer reference](docs/installer.md) for every command and helper.
@@ -155,6 +160,8 @@ shortcut file replace variables of the same name.
 | `WS_APP_RULES_USER_RULES_FILE` | `~/.config/app-rules/user-rules.json` | App rules file the installer writes and reads |
 | `AWT_BINDING` | `<Super>t` | Tiling shortcut passed to the sibling installer |
 
+Set them for one run by putting them before the command, for example
+`WS_ALBERT_TOGGLE_BINDING='super+space' bash install.sh --reconfigure albert`.
 Menu handoff, build and log variables are in the
 [installer reference](docs/installer.md#advanced-environment-variables).
 
@@ -196,6 +203,19 @@ Install Linux Monitor & Window Hotkeys, then run `bash install.sh --select works
 ### Why does an extension not work after installation?
 
 GNOME loads new extension code only when the shell starts. Use `Alt+F2`, then `r` on X11, or log out and back in on Wayland. If it still fails, run `bash install.sh --detect` to see whether its files are installed.
+
+### Why did the installer skip a component?
+
+It prints the reason. For missing packages, run the `sudo` command it shows and install that component again. For a missing helper program, install Rust 1.75+, Docker or Podman first. Automatic tiling needs its [own repository](https://github.com/mikaeltorni/linux_automatic_window_tiling) next to this one. The full record is in `.log/install.log` in this checkout.
+
+## Related Linux desktop projects
+
+| Project | Needed? | What it adds |
+| --- | --- | --- |
+| [Linux Monitor & Window Hotkeys](https://github.com/mikaeltorni/linux_monitor_window_hotkeys) | Required for `workspace_send_mode` | The extension that moves windows between workspaces |
+| [Linux Automatic Window Tiling](https://github.com/mikaeltorni/linux_automatic_window_tiling) | Required for `automatic_window_tiling` | Tiles windows of the same app |
+| [Ubuntu Hotkeys Setup](https://github.com/mikaeltorni/linux_hotkey_setup) | Optional | Workspace switch and move shortcuts |
+| [Linux Task Workspaces](https://github.com/mikaeltorni/linux_task_workspaces) | Optional | Saves and restores windows and tmux sessions |
 
 ## Development and license
 
