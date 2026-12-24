@@ -75,6 +75,8 @@ These are for packaging, the mt_stack menu and development.
 | `WS_AUTO_MOVE_WINDOWS_GIT_URL` | GNOME's `gnome-shell-extensions` repository | Clone URL for Auto Move Windows |
 | `WS_RUST_IMAGE` | `rust:1.99.1-bookworm` | Container image used to build when Cargo is missing |
 | `WS_LOG_DIR` / `WS_LOG_FILE` | repo `.log/` / `$WS_LOG_DIR/install.log` | Log locations |
+| `ISC_LOG_DIR` / `ISC_LOG_NAME` | `.log` in this checkout / `installer_components.log` | Folder and file name of the shared installer menu's log |
+| `ISC_LOG_LEVEL` | `debug` | Least important message in that log: `verbose`, `debug`, `info`, `warn` or `error` |
 | `AWT_DIR` | `../linux_automatic_window_tiling` | Checkout used by the tiling component |
 | `MWH_EXTENSION_ID` | `monitor-window-hotkeys@local` | Extension that receives the send-mode keys |
 
@@ -159,6 +161,27 @@ If packages are missing in a user-mode install, the installer reports the
 package command and defers the component. Re-run the selection once the
 packages are installed. Removing the component disables and removes its user
 service and keeps the executable.
+
+## What uninstalling removes
+
+Uninstall one or more components with
+`bash install.sh --uninstall ID,...`. It needs no `sudo`.
+
+| Component | Removed or reset | Kept |
+| --- | --- | --- |
+| `workspace_popup` | The popup extension | - |
+| `app_rules` | The app rules extension | `~/.config/app-rules/user-rules.json` and `~/.local/bin/app-rules-rules` |
+| `auto_move_windows` | The whole list of apps and workspaces, including entries you added yourself | The Auto Move Windows extension |
+| `workspace_send_mode` | Send-mode keys return to their defaults | Linux Monitor & Window Hotkeys |
+| `automatic_window_tiling` | Runs the tiling project's own uninstaller | The tiling checkout |
+| `albert` | The shortcut | Albert itself |
+| `primary_paste_block` | The background service | `~/.local/bin/xmousepasteblock` |
+
+Uninstalling tiling from here only works when its checkout is at
+`~/projects/linux_automatic_window_tiling`. If it is anywhere else, run
+`bash install.sh --uninstall keybinding,per_app_widths,portrait_stacking` in that
+checkout instead. Delete the kept files yourself if you no longer want them; your
+app rules cannot be recovered afterwards.
 
 ## How installed components are detected
 
