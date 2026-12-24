@@ -173,14 +173,14 @@ Uninstall one or more components with
 | `app_rules` | The app rules extension | `~/.config/app-rules/user-rules.json` and `~/.local/bin/app-rules-rules` |
 | `auto_move_windows` | The whole list of apps and workspaces, including entries you added yourself | The Auto Move Windows extension |
 | `workspace_send_mode` | Send-mode keys return to their defaults | Linux Monitor & Window Hotkeys |
-| `automatic_window_tiling` | Runs the tiling project's own uninstaller | The tiling checkout |
+| `automatic_window_tiling` | Tiling shortcut, per-app widths and portrait stacking | The tiling checkout and its `kitty_tile_gap` setting |
 | `albert` | The shortcut | Albert itself |
 | `primary_paste_block` | The background service | `~/.local/bin/xmousepasteblock` |
 
 Uninstalling tiling from here only works when its checkout is at
 `~/projects/linux_automatic_window_tiling`. If it is anywhere else, run
-`bash install.sh --uninstall keybinding,per_app_widths,portrait_stacking` in that
-checkout instead. Delete the kept files yourself if you no longer want them; your
+`bash install.sh --uninstall keybinding,per_app_widths,portrait_stacking,kitty_tile_gap`
+in that checkout instead. Running it there also clears the Kitty gap setting. Delete the kept files yourself if you no longer want them; your
 app rules cannot be recovered afterwards.
 
 ## How installed components are detected
