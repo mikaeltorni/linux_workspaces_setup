@@ -64,10 +64,6 @@ write_app_rules_user_rules() {
   log_line INFO "wrote $WS_APP_RULES_USER_RULES_FILE — $summary"
 }
 
-# write_app_rules_sticky_rules - Backwards-compatible alias kept for callers
-# (and repository tests) that predate monitor placement rules.
-write_app_rules_sticky_rules() { write_app_rules_user_rules; }
-
 configure_app_rules_extension() {
   msg "Deploying app-rules@local GNOME Shell extension"
   local ext_src="$WS_CONFIG_DIR/gnome-extensions/app-rules@local"

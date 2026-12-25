@@ -561,7 +561,7 @@ export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
 export WS_MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop;vlc.desktop'
 export WS_SELECTED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
 source lib/workspace_setup.sh
-write_app_rules_sticky_rules >/dev/null
+write_app_rules_user_rules >/dev/null
 """,
             env=_sticky_env(td),
         )
@@ -589,7 +589,7 @@ export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
 export WS_MANAGED_STICKY_APPS='spotify.desktop|spotify_spotify.desktop'
 export WS_SELECTED_STICKY_APPS=''
 source lib/workspace_setup.sh
-write_app_rules_sticky_rules >/dev/null
+write_app_rules_user_rules >/dev/null
 """,
             env=_sticky_env(td),
         )
@@ -614,7 +614,7 @@ TARGET_HOME={td!r}
 export WS_APP_RULES_USER_RULES_FILE={str(rules_file)!r}
 unset WS_MANAGED_STICKY_APPS WS_SELECTED_STICKY_APPS
 source lib/workspace_setup.sh
-write_app_rules_sticky_rules >/dev/null
+write_app_rules_user_rules >/dev/null
 """,
             env=_sticky_env(td),
         )
