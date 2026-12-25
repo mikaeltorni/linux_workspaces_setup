@@ -3,24 +3,6 @@
 #
 # Sourced by workspace_setup.sh, which defines the environment and shared helpers.
 
-find_desktop_entry() {
-  local candidate path
-  for candidate in "$@"; do
-    for path in \
-      "$TARGET_HOME/.local/share/applications/$candidate" \
-      "/usr/local/share/applications/$candidate" \
-      "/usr/share/applications/$candidate" \
-      "/var/lib/snapd/desktop/applications/$candidate"; do
-      [ -f "$path" ] && printf '%s\n' "$candidate" && return 0
-    done
-  done
-  return 1
-}
-
-first_existing_desktop() {
-  find_desktop_entry "$@" || true
-}
-
 # auto_move_windows_pin_sha BRANCH - print the pinned immutable commit SHA for a
 #   gnome-<major> branch of GNOME/gnome-shell-extensions, or fail when the branch
 #   has no pin. Pins come from `git ls-remote` of the upstream repo and must not
@@ -118,53 +100,24 @@ configure_auto_move_windows() {
     msg "auto-move-windows is unavailable; app-rules@local handles workspace placement."
     return 0
   fi
-  enable_shell_extension "$ext_id"
+  enable_shell_extension "$ext_id" || return 1
   if [ -f "$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id/schemas/gschemas.compiled" ]; then
     export GSETTINGS_SCHEMA_DIR="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id/schemas"
   fi
   gsettings_key_exists org.gnome.shell.extensions.auto-move-windows application-list || return 0
-  if [[ ${WS_MANAGED_APP_WORKSPACES+x} ]]; then
-    local group candidate workspace resolved number
-    local -a managed_groups=() selected_groups=() candidates=()
-    IFS=';' read -r -a managed_groups <<< "${WS_MANAGED_APP_WORKSPACES:-}"
-    for group in "${managed_groups[@]}"; do
-      for candidate in ${group//|/ }; do
-        for number in {1..9}; do
-          remove_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${candidate}:${number}"
-        done
-      done
-    done
-    IFS=';' read -r -a selected_groups <<< "${WS_SELECTED_APP_WORKSPACES:-}"
-    for group in "${selected_groups[@]}"; do
-      workspace="${group##*=}"
-      group="${group%=*}"
-      [[ "$workspace" =~ ^[1-9]$ ]] || continue
-      IFS='|' read -r -a candidates <<< "$group"
-      resolved="$(first_existing_desktop "${candidates[@]}")"
-      [[ -n "$resolved" ]] && append_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${resolved}:${workspace}"
-    done
-  else
-    # Standalone runs do not receive the master menu's managed-selection
-    # handoff. Preserve the built-in app-rules placement for GitKraken and
-    # SmartGit here so either installer entry point puts both Git clients on
-    # visible workspace 3. Auto Move Windows stores the same one-based number
-    # shown in its preferences and converts it to a zero-based index itself.
-    local gitkraken_desktop smartgit_desktop visible_workspace=3
-    gitkraken_desktop="$(first_existing_desktop gitkraken.desktop gitkraken_gitkraken.desktop)"
-    [[ -n "$gitkraken_desktop" ]] && append_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${gitkraken_desktop}:${visible_workspace}"
-    smartgit_desktop="$(first_existing_desktop smartgit.desktop)"
-    [[ -n "$smartgit_desktop" ]] && append_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${smartgit_desktop}:${visible_workspace}"
-  fi
+  place_auto_move_apps
+}
 
-  # Give Auto Move Windows the PWA IDs so it places Monkeytype as soon as its
-  # app is created. app-rules remains the fallback and handles its monitor pin.
-  local monkeytype_id number
-  for monkeytype_id in \
-    monkeytype.desktop \
-    chrome-picebhhlijnlefeleilfbanaghjlkkna-Default.desktop; do
-    for number in {1..9}; do
-      remove_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${monkeytype_id}:${number}"
-    done
-    append_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list "${monkeytype_id}:7"
-  done
+# place_auto_move_apps - rewrite the placement list once with the native helper.
+#   Without the master menu's WS_MANAGED_APP_WORKSPACES handoff the helper keeps
+#   the built-in Git client placement. Monkeytype always goes to workspace 7.
+#   Parameters: none; reads TARGET_HOME and the WS_*_APP_WORKSPACES handoff.
+#   Returns: edit_gsettings_list status.
+place_auto_move_apps() {
+  local -a request=("$TARGET_HOME")
+  if [[ ${WS_MANAGED_APP_WORKSPACES+x} ]]; then
+    request+=(--managed "$WS_MANAGED_APP_WORKSPACES" --selected "${WS_SELECTED_APP_WORKSPACES:-}")
+  fi
+  edit_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list \
+    place-apps "${request[@]}"
 }

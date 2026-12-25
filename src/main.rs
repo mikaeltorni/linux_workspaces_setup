@@ -4,6 +4,7 @@
 //! WS_CURRENT="['a']" wss-tools append monitor-window-hotkeys@local
 //! ```
 
+mod app_placement;
 mod gsettings_strv;
 mod logging;
 

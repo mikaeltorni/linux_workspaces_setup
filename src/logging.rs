@@ -58,11 +58,6 @@ pub fn info(message: impl AsRef<str>) {
     write_line("INFO", message.as_ref());
 }
 
-/// Log a warning that does not abort the caller.
-pub fn warn(message: impl AsRef<str>) {
-    write_line("WARN", message.as_ref());
-}
-
 /// Log an error condition (caller still decides the process exit code).
 pub fn error(message: impl AsRef<str>) {
     write_line("ERROR", message.as_ref());

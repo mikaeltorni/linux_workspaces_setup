@@ -18,7 +18,6 @@ WS_REPO_CONFIG_DIR="$WS_DIR/configs"
 : "${DISPLAY_VAL:=${DISPLAY:-:0}}"
 : "${USER_BUS:=unix:path=${RUNTIME_DIR}/bus}"
 : "${SESSION_TYPE:=${XDG_SESSION_TYPE:-unknown}}"
-: "${APT_UPDATED:=0}"
 : "${WS_COUNT:=8}"
 # The monitor-window-hotkeys@local extension is installed by the standalone
 # linux_monitor_window_hotkeys repository; this repo only configures its send-mode
@@ -56,29 +55,43 @@ DEFAULT_WORKSPACE_MOVE_BINDINGS=(
   "8:<Super><Shift>R"
 )
 
-# load_hotkey_workspace_binding_config — Import the hotkey repository's typed
+# load_hotkey_workspace_binding_config - Import the hotkey repository's typed
 # switch fields and shared move modifier so extension-only send actions stay in
-# sync. Explicit WS_SWITCH/MOVE_BINDINGS values remain authoritative.
+# sync. Explicit WS_SWITCH/MOVE_BINDINGS values remain authoritative. The file is
+# read once; environment fields override it, and its first entry per key wins.
+#   Parameters: none.
+#   Returns: 0; fills unset WS_SWITCH_BINDINGS and WS_MOVE_BINDINGS.
 load_hotkey_workspace_binding_config() {
-  declare -F isc_hotkey_field_value >/dev/null 2>&1 || return 0
+  declare -F isc_hotkey_add_modifier >/dev/null 2>&1 || return 0
+  [[ -n "${WS_SWITCH_BINDINGS:-}" && -n "${WS_MOVE_BINDINGS:-}" ]] && return 0
   local config="${WS_HOTKEY_CONFIG:-$TARGET_HOME/.config/linux-hotkey-setup/workspace-hotkeys.conf}"
-  local modifier index entry default_value switch_value move_value
-  modifier="$(isc_hotkey_field_value "$config" WORKSPACE_MOVE_MODIFIER Shift)"
-  local switches="" moves=""
+  local -A fields=([WORKSPACE_MOVE_MODIFIER]=Shift) seen=()
+  local entry key line modifier index switch_value move_value switches="" moves=""
+  for entry in "${DEFAULT_WORKSPACE_SWITCH_BINDINGS[@]}"; do
+    fields["WORKSPACE_SWITCH_${entry%%:*}"]="${entry#*:}"
+  done
+  if [[ -f "$config" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      key="${line%%=*}"
+      [[ "$line" == *=* && "$key" == WORKSPACE_* && -z "${seen[$key]+x}" ]] || continue
+      seen["$key"]=1
+      fields["$key"]="${line#*=}"
+    done <"$config"
+  fi
+  modifier="${WORKSPACE_MOVE_MODIFIER:-${fields[WORKSPACE_MOVE_MODIFIER]}}"
   for ((index = 1; index <= WS_COUNT; index++)); do
-    default_value=""
-    for entry in "${DEFAULT_WORKSPACE_SWITCH_BINDINGS[@]}"; do
-      [[ "${entry%%:*}" == "$index" ]] && { default_value="${entry#*:}"; break; }
-    done
-    switch_value="$(isc_hotkey_field_value "$config" "WORKSPACE_SWITCH_${index}" "$default_value")"
+    key="WORKSPACE_SWITCH_${index}"
+    switch_value="${!key:-${fields[$key]:-}}"
     [[ -n "$switch_value" ]] || continue
     switches+="${switches:+|}${index}:${switch_value}"
+    [[ -z "${WS_MOVE_BINDINGS:-}" ]] || continue
     move_value="$(isc_hotkey_add_modifier "$switch_value" "$modifier" 2>/dev/null || true)"
     [[ -n "$move_value" ]] && moves+="${moves:+|}${index}:${move_value}"
   done
-  [[ -z "${WS_SWITCH_BINDINGS:-}" ]] && WS_SWITCH_BINDINGS="$switches"
-  [[ -z "${WS_MOVE_BINDINGS:-}" ]] && WS_MOVE_BINDINGS="$moves"
+  : "${WS_SWITCH_BINDINGS:=$switches}" "${WS_MOVE_BINDINGS:=$moves}"
 }
+
 # Centralized installer log. Every repository-generated log lands under the
 # repo-root .log/ directory (created on demand); messages are still echoed to
 # the console so interactive runs and the master installer see live progress.
@@ -86,7 +99,7 @@ load_hotkey_workspace_binding_config() {
 : "${WS_LOG_FILE:=$WS_LOG_DIR/install.log}"
 
 # log_line LEVEL MESSAGE - append a timestamped record to the install log.
-#   LEVEL:   severity tag (INFO, WARN, ERROR).
+#   LEVEL:   severity tag (DEBUG, INFO, ERROR).
 #   MESSAGE: text to record; never fails the install if the log is unwritable.
 log_line() {
   local level="$1"
@@ -100,9 +113,9 @@ log_debug() {
   log_line DEBUG "$*"
 }
 
-log_warn() {
-  log_line WARN "$*"
-}
+# log_error MESSAGE - record an error and show it on stderr.
+#   Parameters: $* - message text. Returns: printf status.
+log_error() { log_line ERROR "$*"; printf 'ERROR: %s\n' "$*" >&2; }
 
 # msg MESSAGE - print a banner to the console and mirror it to the install log.
 #   MESSAGE: human-readable progress text.
@@ -111,11 +124,10 @@ msg() {
   log_line INFO "$*"
 }
 
-# need_cmd, is_root, run_as_target, and the sudo-skip reporting are provided by
-# the framework's installer_helpers.sh (loaded by install.sh via isc_load_helpers
-# before this file). The custom msg() above is kept because it also mirrors to
-# the install log, and apt_install below is kept because it batches via
-# apt_update_once.
+# need_cmd, is_root, run_as_target, apt_install, and the sudo-skip reporting are
+# provided by the framework's installer_helpers.sh (loaded by install.sh via
+# isc_load_helpers before this file). The custom msg() above is kept because it
+# also mirrors to the install log.
 
 user_gsettings() {
   run_as_target gsettings "$@"
@@ -154,27 +166,30 @@ gsettings_key_exists() {
   run_as_target gsettings list-keys "$schema" 2>/dev/null | grep -qx "$key"
 }
 
-append_gsettings_list() {
-  local schema="$1" key="$2" value="$3" current new_value
-  if ! current="$(user_gsettings get "$schema" "$key" 2>/dev/null)"; then
-    log_warn "Could not read $schema $key; using an empty list before appending $value"
-    current="[]"
+# edit_gsettings_list SCHEMA KEY OPERATION... - rewrite one list key with wss-tools.
+#   A failed or unreadable read never writes, so the user's entries are kept.
+#   Parameters: $1 - schema; $2 - key; remaining - wss-tools operation and values.
+#   Returns: zero after the key is set, otherwise non-zero with an error reported.
+edit_gsettings_list() {
+  local schema="$1" key="$2" current new_value
+  shift 2
+  if ! current="$(user_gsettings get "$schema" "$key")"; then
+    log_error "Could not read $schema $key; left unchanged"
+    return 1
   fi
-  new_value="$(WS_CURRENT="$current" wss_bin append "$value")"
-  log_debug "Setting $schema $key to $new_value"
-  user_gsettings set "$schema" "$key" "$new_value"
-}
-
-remove_gsettings_list() {
-  local schema="$1" key="$2" value="$3" current new_value
-  if ! current="$(user_gsettings get "$schema" "$key" 2>/dev/null)"; then
-    log_warn "Could not read $schema $key; using an empty list before removing $value"
-    current="[]"
+  if ! new_value="$(WS_CURRENT="$current" wss_bin "$@")"; then
+    log_error "Could not edit $schema $key; left unchanged"
+    return 1
   fi
-  new_value="$(WS_CURRENT="$current" wss_bin remove "$value")"
   log_debug "Setting $schema $key to $new_value"
-  user_gsettings set "$schema" "$key" "$new_value"
+  if ! user_gsettings set "$schema" "$key" "$new_value"; then
+    log_error "Could not write $schema $key"
+    return 1
+  fi
 }
+# append_gsettings_list SCHEMA KEY VALUE - add one entry unless already present.
+#   Parameters: $1 - schema; $2 - key; $3 - entry. Returns: edit_gsettings_list status.
+append_gsettings_list() { edit_gsettings_list "$1" "$2" append "$3"; }
 
 parse_pipe_binding_entries() {
   local raw="$1" delimiter="$2" output_name="$3" default_name="$4"
@@ -265,6 +280,7 @@ normalize_indexed_binding_list() {
 
 configure_workspace_send_extension_bindings() {
   msg "Configuring workspace send-mode key map on monitor-window-hotkeys@local"
+  load_hotkey_workspace_binding_config
   ensure_workspace_binding_arrays
 
   local send_mode_entries=() no_switch_entries=() entry idx binding
@@ -289,40 +305,7 @@ configure_workspace_send_extension_bindings() {
 
 enable_shell_extension() {
   local ext_id="$1"
-  append_gsettings_list org.gnome.shell enabled-extensions "$ext_id" || true
-}
-
-apt_update_once() {
-  if [ "$APT_UPDATED" -eq 0 ]; then
-    msg "Updating apt cache"
-    apt update -y
-    APT_UPDATED=1
-  fi
-}
-
-apt_install() {
-  local missing=() pkg
-  for pkg in "$@"; do
-    dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-  done
-  [ "${#missing[@]}" -eq 0 ] && return 0
-  if ! is_root; then
-    note_sudo_required "apt install ${missing[*]}"
-    return 0
-  fi
-  apt_update_once
-  DEBIAN_FRONTEND=noninteractive apt install -y "${missing[@]}"
-}
-
-reload_systemd_daemon() {
-  run_as_target systemctl --user daemon-reload || true
-}
-
-enable_systemd_service() {
-  local service_name="$1"
-  run_as_target systemctl --user daemon-reload || true
-  run_as_target systemctl --user enable "$service_name" || true
-  run_as_target systemctl --user restart "$service_name" || true
+  append_gsettings_list org.gnome.shell enabled-extensions "$ext_id"
 }
 
 # The monitor-window-hotkeys@local GNOME Shell extension (move-to-monitor,
@@ -350,7 +333,7 @@ configure_albert_keybindings() {
   local path="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/albert-aring/"
   local binding
   binding="$(normalize_accelerator "$WS_ALBERT_TOGGLE_BINDING")"
-  append_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$path"
+  append_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$path" || return 1
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" name "'$WS_ALBERT_TOGGLE_NAME'"
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" command "'$WS_ALBERT_TOGGLE_COMMAND'"
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" binding "'$binding'"

@@ -89,17 +89,10 @@ list_selected_app_workspaces() {
 
 if [ -f "${WS_BINDING_CONFIG:-$WS_CONFIG_DIR/workspace-bindings.conf}" ] && \
    [ "${WS_SKIP_WORKSPACE_BINDING_CONFIG:-0}" != "1" ]; then
-  msg "Sourcing workspace binding config: ${WS_BINDING_CONFIG:-$WS_CONFIG_DIR/workspace-bindings.conf}"
+  msg "Sourcing workspace binding config: ${WS_BINDING_CONFIG:-$WS_CONFIG_DIR/workspace-bindings.conf}" >&2
   # shellcheck source=/dev/null
   . "${WS_BINDING_CONFIG:-$WS_CONFIG_DIR/workspace-bindings.conf}"
 fi
-
-load_hotkey_workspace_binding_config
-
-parse_pipe_binding_entries \
-  "${WS_SWITCH_BINDINGS:-}" "|" WS_SWITCH_BINDINGS_ARRAY DEFAULT_WORKSPACE_SWITCH_BINDINGS
-parse_pipe_binding_entries \
-  "${WS_MOVE_BINDINGS:-}" "|" WS_MOVE_BINDINGS_ARRAY DEFAULT_WORKSPACE_MOVE_BINDINGS
 
 # Component selection runtime and this repository's component manifest. The
 # manifest maps each component id to a configure_* function from
