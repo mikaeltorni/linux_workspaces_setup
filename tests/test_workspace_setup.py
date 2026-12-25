@@ -529,7 +529,7 @@ set -euo pipefail
 source lib/workspace_setup.sh
 msg "installer started"
 log_debug "debug detail"
-log_warn "recoverable warning"
+log_error "recoverable problem"
 """,
             env=env,
         )
@@ -537,7 +537,7 @@ log_warn "recoverable warning"
         log_text = (Path(td) / ".log" / "install.log").read_text(encoding="utf-8")
         assert "INFO installer started" in log_text
         assert "DEBUG debug detail" in log_text
-        assert "WARN recoverable warning" in log_text
+        assert "ERROR recoverable problem" in log_text
 
 
 def _sticky_env(td: str) -> dict[str, str]:

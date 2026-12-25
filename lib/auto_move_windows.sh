@@ -100,7 +100,7 @@ configure_auto_move_windows() {
     msg "auto-move-windows is unavailable; app-rules@local handles workspace placement."
     return 0
   fi
-  enable_shell_extension "$ext_id"
+  enable_shell_extension "$ext_id" || return 1
   if [ -f "$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id/schemas/gschemas.compiled" ]; then
     export GSETTINGS_SCHEMA_DIR="$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id/schemas"
   fi
@@ -112,19 +112,12 @@ configure_auto_move_windows() {
 #   Without the master menu's WS_MANAGED_APP_WORKSPACES handoff the helper keeps
 #   the built-in Git client placement. Monkeytype always goes to workspace 7.
 #   Parameters: none; reads TARGET_HOME and the WS_*_APP_WORKSPACES handoff.
-#   Returns: gsettings set status, or the helper's failure status.
+#   Returns: edit_gsettings_list status.
 place_auto_move_apps() {
-  local schema=org.gnome.shell.extensions.auto-move-windows key=application-list
-  local current new_value
   local -a request=("$TARGET_HOME")
   if [[ ${WS_MANAGED_APP_WORKSPACES+x} ]]; then
     request+=(--managed "$WS_MANAGED_APP_WORKSPACES" --selected "${WS_SELECTED_APP_WORKSPACES:-}")
   fi
-  if ! current="$(user_gsettings get "$schema" "$key" 2>/dev/null)"; then
-    log_warn "Could not read $schema $key; using an empty list"
-    current="[]"
-  fi
-  new_value="$(WS_CURRENT="$current" wss_bin place-apps "${request[@]}")" || return
-  log_debug "Setting $schema $key to $new_value"
-  user_gsettings set "$schema" "$key" "$new_value"
+  edit_gsettings_list org.gnome.shell.extensions.auto-move-windows application-list \
+    place-apps "${request[@]}"
 }

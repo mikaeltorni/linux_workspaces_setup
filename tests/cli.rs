@@ -54,3 +54,35 @@ fn rejects_malformed_placement_requests() {
         assert!(out.stdout.is_empty(), "{args:?}");
     }
 }
+
+/// Refuse unreadable lists in every operation instead of treating them as empty.
+/// Parameters: none.
+/// Returns: None.
+#[test]
+fn unreadable_lists_fail_without_output() {
+    for args in [
+        ["append", "x"],
+        ["remove", "x"],
+        ["remove-containing", "x"],
+        ["place-apps", "/nonexistent"],
+    ] {
+        for current in ["", "not a list", "[", "['a', 'b", "['a\\tb']", "@as"] {
+            let out = bin()
+                .args(args)
+                .env("WS_CURRENT", current)
+                .output()
+                .expect("unreadable list");
+            assert_eq!(out.status.code(), Some(1), "{args:?} {current:?}");
+            assert!(out.stdout.is_empty(), "{args:?} {current:?}");
+            assert!(!out.stderr.is_empty(), "{args:?} {current:?}");
+        }
+        for current in ["@as []", "[]"] {
+            let out = bin()
+                .args(args)
+                .env("WS_CURRENT", current)
+                .output()
+                .expect("empty list");
+            assert!(out.status.success(), "{args:?} {current:?}");
+        }
+    }
+}

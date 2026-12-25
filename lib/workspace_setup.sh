@@ -99,7 +99,7 @@ load_hotkey_workspace_binding_config() {
 : "${WS_LOG_FILE:=$WS_LOG_DIR/install.log}"
 
 # log_line LEVEL MESSAGE - append a timestamped record to the install log.
-#   LEVEL:   severity tag (INFO, WARN, ERROR).
+#   LEVEL:   severity tag (DEBUG, INFO, ERROR).
 #   MESSAGE: text to record; never fails the install if the log is unwritable.
 log_line() {
   local level="$1"
@@ -113,9 +113,9 @@ log_debug() {
   log_line DEBUG "$*"
 }
 
-log_warn() {
-  log_line WARN "$*"
-}
+# log_error MESSAGE - record an error and show it on stderr.
+#   Parameters: $* - message text. Returns: printf status.
+log_error() { log_line ERROR "$*"; printf 'ERROR: %s\n' "$*" >&2; }
 
 # msg MESSAGE - print a banner to the console and mirror it to the install log.
 #   MESSAGE: human-readable progress text.
@@ -166,16 +166,30 @@ gsettings_key_exists() {
   run_as_target gsettings list-keys "$schema" 2>/dev/null | grep -qx "$key"
 }
 
-append_gsettings_list() {
-  local schema="$1" key="$2" value="$3" current new_value
-  if ! current="$(user_gsettings get "$schema" "$key" 2>/dev/null)"; then
-    log_warn "Could not read $schema $key; using an empty list before appending $value"
-    current="[]"
+# edit_gsettings_list SCHEMA KEY OPERATION... - rewrite one list key with wss-tools.
+#   A failed or unreadable read never writes, so the user's entries are kept.
+#   Parameters: $1 - schema; $2 - key; remaining - wss-tools operation and values.
+#   Returns: zero after the key is set, otherwise non-zero with an error reported.
+edit_gsettings_list() {
+  local schema="$1" key="$2" current new_value
+  shift 2
+  if ! current="$(user_gsettings get "$schema" "$key")"; then
+    log_error "Could not read $schema $key; left unchanged"
+    return 1
   fi
-  new_value="$(WS_CURRENT="$current" wss_bin append "$value")"
+  if ! new_value="$(WS_CURRENT="$current" wss_bin "$@")"; then
+    log_error "Could not edit $schema $key; left unchanged"
+    return 1
+  fi
   log_debug "Setting $schema $key to $new_value"
-  user_gsettings set "$schema" "$key" "$new_value"
+  if ! user_gsettings set "$schema" "$key" "$new_value"; then
+    log_error "Could not write $schema $key"
+    return 1
+  fi
 }
+# append_gsettings_list SCHEMA KEY VALUE - add one entry unless already present.
+#   Parameters: $1 - schema; $2 - key; $3 - entry. Returns: edit_gsettings_list status.
+append_gsettings_list() { edit_gsettings_list "$1" "$2" append "$3"; }
 
 parse_pipe_binding_entries() {
   local raw="$1" delimiter="$2" output_name="$3" default_name="$4"
@@ -291,7 +305,7 @@ configure_workspace_send_extension_bindings() {
 
 enable_shell_extension() {
   local ext_id="$1"
-  append_gsettings_list org.gnome.shell enabled-extensions "$ext_id" || true
+  append_gsettings_list org.gnome.shell enabled-extensions "$ext_id"
 }
 
 # The monitor-window-hotkeys@local GNOME Shell extension (move-to-monitor,
@@ -319,7 +333,7 @@ configure_albert_keybindings() {
   local path="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/albert-aring/"
   local binding
   binding="$(normalize_accelerator "$WS_ALBERT_TOGGLE_BINDING")"
-  append_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$path"
+  append_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$path" || return 1
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" name "'$WS_ALBERT_TOGGLE_NAME'"
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" command "'$WS_ALBERT_TOGGLE_COMMAND'"
   user_gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"$path" binding "'$binding'"

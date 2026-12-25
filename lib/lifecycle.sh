@@ -16,12 +16,10 @@ ws_mediakeys_has() {
 }
 # Remove all custom keybindings containing one installer-owned fragment.
 # Parameters: $1 - keybinding fragment.
-# Returns: zero after best-effort setting, or failure resolving the native helper.
+# Returns: zero after the setting is written, otherwise one with the key unchanged.
 ws_mediakeys_drop() {
-  local frag="$1" current filtered
-  current="$(run_as_target gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || printf '[]')"
-  filtered="$(WS_CURRENT="$current" wss_bin remove-containing "$frag")" || return 1
-  run_as_target gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "$filtered" 2>/dev/null || true
+  edit_gsettings_list org.gnome.settings-daemon.plugins.media-keys custom-keybindings \
+    remove-containing "$1"
 }
 
 ws_delegate() {

@@ -21,8 +21,8 @@ fn filter_fragment_matches_original() {
             .env("WS_CURRENT", current)
             .output()
             .unwrap();
-        assert_eq!(output.status.code(), Some(0));
-        assert_eq!(output.stdout, b"[]\n");
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
     }
     for args in [
         vec!["remove-containing"],

@@ -49,7 +49,7 @@ with keys `name` (`WS_ALBERT_TOGGLE_NAME`, default `Albert Toggle`), `command`
   [--managed-sticky] [--managed-monitors] [--legacy-defaults …]` — merges
   workspace/monitor/sticky rules into `user-rules.json` without overwriting the
   other dimension.
-- `wss-tools append|remove <value>` (WS_CURRENT env) — edit gsettings string arrays.
+- `wss-tools append|remove <value>` (WS_CURRENT env) — edit gsettings string arrays. Fails without output when WS_CURRENT is not a readable list, so the installer leaves the key unchanged and reports the component as failed.
 - Installer queries: `--list-selected-app-workspaces`, `--list-selected-sticky-apps`,
   `--list-selected-app-monitors` (master-menu handoff via `WS_SELECTED_*` /
   `WS_MANAGED_*` variables).

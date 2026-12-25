@@ -77,9 +77,10 @@ fn places(entry: &str, id: &str) -> bool {
 
 /// Apply managed, selected and built-in placements to the stored list.
 /// Parameters: raw - current GSettings text; request - typed placement request.
-/// Returns: the new list with unrelated entries in their original order.
-pub fn place_apps(raw: Option<&str>, request: &Request) -> Vec<String> {
-    let mut entries = parse_strv(raw);
+/// Returns: the new list with unrelated entries in their original order, or none when
+/// the current text is unreadable.
+pub fn place_apps(raw: &str, request: &Request) -> Option<Vec<String>> {
+    let mut entries = parse_strv(raw)?;
     let selection = match &request.managed {
         Some(managed) => {
             let owned: Vec<&str> = managed
@@ -108,5 +109,5 @@ pub fn place_apps(raw: Option<&str>, request: &Request) -> Vec<String> {
             .iter()
             .map(|id| format!("{id}:{MONKEYTYPE_WORKSPACE}")),
     );
-    unique_values(entries)
+    Some(unique_values(entries))
 }
