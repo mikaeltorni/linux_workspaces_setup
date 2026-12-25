@@ -262,6 +262,59 @@ printf '%s\n' "$WS_SWITCH_BINDINGS" "$WS_MOVE_BINDINGS"
     ]
 
 
+def test_typed_hotkey_fields_keep_env_default_and_first_entry_order(tmp_path):
+    """Hotkey fields resolve env first, then the first file entry, then defaults.
+    Parameters: tmp_path - isolated config directory.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    config = tmp_path / "workspace-hotkeys.conf"
+    config.write_text(
+        "# note\n\nWORKSPACE_SWITCH_1=<Alt>q\r\nWORKSPACE_SWITCH_1=<Alt>z\n"
+        "WORKSPACE_SWITCH_2=\nWORKSPACE_SWITCH_4=<Super><Shift>j",
+        encoding="utf-8",
+    )
+    proc = run_bash(
+        f"""
+set -euo pipefail
+TARGET_USER=$(id -un)
+TARGET_HOME={str(tmp_path)!r}
+WS_COUNT=5
+WS_HOTKEY_CONFIG={str(config)!r}
+WORKSPACE_SWITCH_5='<Alt>n'
+source {str(HOTKEY_CAPTURE)!r}
+source lib/workspace_setup.sh
+load_hotkey_workspace_binding_config
+printf '%s\n' "$WS_SWITCH_BINDINGS" "$WS_MOVE_BINDINGS"
+"""
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines() == [
+        "1:<Alt>q|3:<Super>C|4:<Super><Shift>j|5:<Alt>n",
+        "1:<Alt><Shift>q|3:<Super><Shift>c|5:<Alt><Shift>n",
+    ]
+    print(None)
+
+
+def test_listing_output_is_not_mixed_with_binding_config_notice(tmp_path):
+    """A workspace binding config never adds its notice to query output.
+    Parameters: tmp_path - isolated home and config directory.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    config = tmp_path / "bindings.conf"
+    config.write_text("WS_COUNT=8\n", encoding="utf-8")
+    env = {**os.environ, "HOME": str(tmp_path), "WS_BINDING_CONFIG": str(config), "WS_LOG_DIR": str(tmp_path)}
+    proc = subprocess.run(
+        ["bash", "install.sh", "--list-components"],
+        cwd=ROOT_DIR, text=True, capture_output=True, check=False, env=env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "Sourcing workspace binding config" in proc.stderr
+    assert "==>" not in proc.stdout
+    print(None)
+
+
 def test_friendly_accelerators_are_normalized_to_gsettings_form():
     proc = run_bash(
         """

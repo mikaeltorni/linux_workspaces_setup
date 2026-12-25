@@ -56,29 +56,43 @@ DEFAULT_WORKSPACE_MOVE_BINDINGS=(
   "8:<Super><Shift>R"
 )
 
-# load_hotkey_workspace_binding_config — Import the hotkey repository's typed
+# load_hotkey_workspace_binding_config - Import the hotkey repository's typed
 # switch fields and shared move modifier so extension-only send actions stay in
-# sync. Explicit WS_SWITCH/MOVE_BINDINGS values remain authoritative.
+# sync. Explicit WS_SWITCH/MOVE_BINDINGS values remain authoritative. The file is
+# read once; environment fields override it, and its first entry per key wins.
+#   Parameters: none.
+#   Returns: 0; fills unset WS_SWITCH_BINDINGS and WS_MOVE_BINDINGS.
 load_hotkey_workspace_binding_config() {
-  declare -F isc_hotkey_field_value >/dev/null 2>&1 || return 0
+  declare -F isc_hotkey_add_modifier >/dev/null 2>&1 || return 0
+  [[ -n "${WS_SWITCH_BINDINGS:-}" && -n "${WS_MOVE_BINDINGS:-}" ]] && return 0
   local config="${WS_HOTKEY_CONFIG:-$TARGET_HOME/.config/linux-hotkey-setup/workspace-hotkeys.conf}"
-  local modifier index entry default_value switch_value move_value
-  modifier="$(isc_hotkey_field_value "$config" WORKSPACE_MOVE_MODIFIER Shift)"
-  local switches="" moves=""
+  local -A fields=([WORKSPACE_MOVE_MODIFIER]=Shift) seen=()
+  local entry key line modifier index switch_value move_value switches="" moves=""
+  for entry in "${DEFAULT_WORKSPACE_SWITCH_BINDINGS[@]}"; do
+    fields["WORKSPACE_SWITCH_${entry%%:*}"]="${entry#*:}"
+  done
+  if [[ -f "$config" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      key="${line%%=*}"
+      [[ "$line" == *=* && "$key" == WORKSPACE_* && -z "${seen[$key]+x}" ]] || continue
+      seen["$key"]=1
+      fields["$key"]="${line#*=}"
+    done <"$config"
+  fi
+  modifier="${WORKSPACE_MOVE_MODIFIER:-${fields[WORKSPACE_MOVE_MODIFIER]}}"
   for ((index = 1; index <= WS_COUNT; index++)); do
-    default_value=""
-    for entry in "${DEFAULT_WORKSPACE_SWITCH_BINDINGS[@]}"; do
-      [[ "${entry%%:*}" == "$index" ]] && { default_value="${entry#*:}"; break; }
-    done
-    switch_value="$(isc_hotkey_field_value "$config" "WORKSPACE_SWITCH_${index}" "$default_value")"
+    key="WORKSPACE_SWITCH_${index}"
+    switch_value="${!key:-${fields[$key]:-}}"
     [[ -n "$switch_value" ]] || continue
     switches+="${switches:+|}${index}:${switch_value}"
+    [[ -z "${WS_MOVE_BINDINGS:-}" ]] || continue
     move_value="$(isc_hotkey_add_modifier "$switch_value" "$modifier" 2>/dev/null || true)"
     [[ -n "$move_value" ]] && moves+="${moves:+|}${index}:${move_value}"
   done
-  [[ -z "${WS_SWITCH_BINDINGS:-}" ]] && WS_SWITCH_BINDINGS="$switches"
-  [[ -z "${WS_MOVE_BINDINGS:-}" ]] && WS_MOVE_BINDINGS="$moves"
+  : "${WS_SWITCH_BINDINGS:=$switches}" "${WS_MOVE_BINDINGS:=$moves}"
 }
+
 # Centralized installer log. Every repository-generated log lands under the
 # repo-root .log/ directory (created on demand); messages are still echoed to
 # the console so interactive runs and the master installer see live progress.
@@ -265,6 +279,7 @@ normalize_indexed_binding_list() {
 
 configure_workspace_send_extension_bindings() {
   msg "Configuring workspace send-mode key map on monitor-window-hotkeys@local"
+  load_hotkey_workspace_binding_config
   ensure_workspace_binding_arrays
 
   local send_mode_entries=() no_switch_entries=() entry idx binding
