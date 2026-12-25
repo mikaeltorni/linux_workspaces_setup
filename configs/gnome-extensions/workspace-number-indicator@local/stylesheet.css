@@ -1,0 +1,21 @@
+.workspace-number-popup-indicator {
+  min-width: 44px;
+  min-height: 32px;
+  margin: 2px 0;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(238, 238, 236, 0.22);
+  background-color: rgba(238, 238, 236, 0.16);
+}
+.workspace-number-popup-indicator:active {
+  border-color: rgba(238, 238, 236, 0.95);
+  background-color: #eeeeec;
+}
+.workspace-number-popup-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+}
+.workspace-number-popup-indicator:active .workspace-number-popup-label {
+  color: #2e3436;
+}

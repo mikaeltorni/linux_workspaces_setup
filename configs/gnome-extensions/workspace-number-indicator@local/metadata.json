@@ -1,0 +1,7 @@
+{
+  "uuid": "workspace-number-indicator@local",
+  "name": "Numbered Workspace Popup",
+  "description": "Show workspace numbers in the workspace switcher popup",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 5
+}
