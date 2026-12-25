@@ -18,7 +18,6 @@ WS_REPO_CONFIG_DIR="$WS_DIR/configs"
 : "${DISPLAY_VAL:=${DISPLAY:-:0}}"
 : "${USER_BUS:=unix:path=${RUNTIME_DIR}/bus}"
 : "${SESSION_TYPE:=${XDG_SESSION_TYPE:-unknown}}"
-: "${APT_UPDATED:=0}"
 : "${WS_COUNT:=8}"
 # The monitor-window-hotkeys@local extension is installed by the standalone
 # linux_monitor_window_hotkeys repository; this repo only configures its send-mode
@@ -125,11 +124,10 @@ msg() {
   log_line INFO "$*"
 }
 
-# need_cmd, is_root, run_as_target, and the sudo-skip reporting are provided by
-# the framework's installer_helpers.sh (loaded by install.sh via isc_load_helpers
-# before this file). The custom msg() above is kept because it also mirrors to
-# the install log, and apt_install below is kept because it batches via
-# apt_update_once.
+# need_cmd, is_root, run_as_target, apt_install, and the sudo-skip reporting are
+# provided by the framework's installer_helpers.sh (loaded by install.sh via
+# isc_load_helpers before this file). The custom msg() above is kept because it
+# also mirrors to the install log.
 
 user_gsettings() {
   run_as_target gsettings "$@"
@@ -175,17 +173,6 @@ append_gsettings_list() {
     current="[]"
   fi
   new_value="$(WS_CURRENT="$current" wss_bin append "$value")"
-  log_debug "Setting $schema $key to $new_value"
-  user_gsettings set "$schema" "$key" "$new_value"
-}
-
-remove_gsettings_list() {
-  local schema="$1" key="$2" value="$3" current new_value
-  if ! current="$(user_gsettings get "$schema" "$key" 2>/dev/null)"; then
-    log_warn "Could not read $schema $key; using an empty list before removing $value"
-    current="[]"
-  fi
-  new_value="$(WS_CURRENT="$current" wss_bin remove "$value")"
   log_debug "Setting $schema $key to $new_value"
   user_gsettings set "$schema" "$key" "$new_value"
 }
@@ -305,39 +292,6 @@ configure_workspace_send_extension_bindings() {
 enable_shell_extension() {
   local ext_id="$1"
   append_gsettings_list org.gnome.shell enabled-extensions "$ext_id" || true
-}
-
-apt_update_once() {
-  if [ "$APT_UPDATED" -eq 0 ]; then
-    msg "Updating apt cache"
-    apt update -y
-    APT_UPDATED=1
-  fi
-}
-
-apt_install() {
-  local missing=() pkg
-  for pkg in "$@"; do
-    dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-  done
-  [ "${#missing[@]}" -eq 0 ] && return 0
-  if ! is_root; then
-    note_sudo_required "apt install ${missing[*]}"
-    return 0
-  fi
-  apt_update_once
-  DEBIAN_FRONTEND=noninteractive apt install -y "${missing[@]}"
-}
-
-reload_systemd_daemon() {
-  run_as_target systemctl --user daemon-reload || true
-}
-
-enable_systemd_service() {
-  local service_name="$1"
-  run_as_target systemctl --user daemon-reload || true
-  run_as_target systemctl --user enable "$service_name" || true
-  run_as_target systemctl --user restart "$service_name" || true
 }
 
 # The monitor-window-hotkeys@local GNOME Shell extension (move-to-monitor,

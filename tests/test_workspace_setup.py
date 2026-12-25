@@ -47,82 +47,104 @@ declare -F configure_app_rules_extension configure_auto_move_windows migrate_leg
     assert proc.returncode == 0, proc.stderr
 
 
-def test_standalone_auto_move_places_smartgit_on_workspace_three():
-    """Standalone app placement keeps SmartGit beside GitKraken on workspace 3."""
-    with tempfile.TemporaryDirectory() as td:
-        proc = run_bash(
-            """
+def _run_auto_move(home: Path, stored: str, handoff: dict[str, str]) -> list[str]:
+    """Configure app placement over a fake settings store.
+    Parameters: home - isolated target home with fixture desktop entries; stored - current list text; handoff - master menu variables.
+    Returns: every list value written, in order.
+    """
+    print(f"home={home} stored={stored!r} handoff={handoff!r}")
+    apps = home / ".local/share/applications"
+    apps.mkdir(parents=True)
+    for name in ("gitkraken.desktop", "smartgit.desktop", "monkeytype.desktop"):
+        (apps / name).touch()
+    env = {**os.environ, "WS_LOG_DIR": str(home / "log"), "STORED": stored}
+    for name in ("WS_MANAGED_APP_WORKSPACES", "WS_SELECTED_APP_WORKSPACES"):
+        env.pop(name, None)
+    env.update(handoff)
+    proc = run_bash(
+        f"""
 set -euo pipefail
 TARGET_USER=$(id -un)
-TARGET_HOME={home!r}
+TARGET_HOME={str(home)!r}
 source lib/workspace_setup.sh
 install_auto_move_windows_extension() {{ return 0; }}
 enable_shell_extension() {{ :; }}
 gsettings_key_exists() {{ return 0; }}
-first_existing_desktop() {{
-  case "$*" in
-    *gitkraken*) printf '%s\\n' gitkraken_gitkraken.desktop ;;
-    *smartgit*) printf '%s\\n' smartgit.desktop ;;
-  esac
+user_gsettings() {{
+  if [[ "$1" == get ]]; then printf '%s\\n' "$STORED"; else printf 'set:%s\\n' "$4"; fi
 }}
-remove_gsettings_list() {{ :; }}
-append_gsettings_list() {{ printf '%s\\n' "$3"; }}
-unset WS_MANAGED_APP_WORKSPACES WS_SELECTED_APP_WORKSPACES
 configure_auto_move_windows
-""".format(home=str(Path(td) / "home")),
-            env=_sticky_env(td),
-        )
-        assert proc.returncode == 0, proc.stderr
-        assert "gitkraken_gitkraken.desktop:3" in proc.stdout
-        assert "smartgit.desktop:3" in proc.stdout
+""",
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = [line[4:] for line in proc.stdout.splitlines() if line.startswith("set:")]
+    print(result)
+    return result
 
 
-def test_monkeytype_auto_move_pins_both_desktop_ids_to_workspace_seven():
-    """Auto Move Windows must route both Monkeytype IDs to workspace 7."""
-    monkeytype_ids = [
-        "monkeytype.desktop",
-        "chrome-picebhhlijnlefeleilfbanaghjlkkna-Default.desktop",
+MONKEYTYPE_PINS = "'monkeytype.desktop:7', 'chrome-picebhhlijnlefeleilfbanaghjlkkna-Default.desktop:7'"
+
+
+def test_standalone_auto_move_places_git_clients_and_monkeytype(tmp_path):
+    """A standalone run keeps other entries and writes the built-in placement once.
+    Parameters: tmp_path - isolated target home.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    written = _run_auto_move(tmp_path, "['other.desktop:4', 'monkeytype.desktop:1']", {})
+    assert written == [
+        f"['other.desktop:4', 'gitkraken.desktop:3', 'smartgit.desktop:3', {MONKEYTYPE_PINS}]"
     ]
-    for managed in (False, True):
-        with tempfile.TemporaryDirectory() as td:
-            env = _sticky_env(td)
-            if managed:
-                env["WS_MANAGED_APP_WORKSPACES"] = "|".join(monkeytype_ids)
-                env["WS_SELECTED_APP_WORKSPACES"] = "|".join(monkeytype_ids) + "=1"
-            proc = run_bash(
-                """
+    print(None)
+
+
+def test_managed_auto_move_replaces_only_managed_apps(tmp_path):
+    """The master selection replaces managed entries and Monkeytype stays on 7.
+    Parameters: tmp_path - isolated target home.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    written = _run_auto_move(
+        tmp_path,
+        "['smartgit.desktop:3', 'other.desktop:4', 'gone.desktop:2']",
+        {
+            "WS_MANAGED_APP_WORKSPACES": "absent.desktop|smartgit.desktop;gone.desktop;monkeytype.desktop",
+            "WS_SELECTED_APP_WORKSPACES": "absent.desktop|smartgit.desktop=5;gone.desktop=2;monkeytype.desktop=1;gitkraken.desktop=x",
+        },
+    )
+    assert written == [f"['other.desktop:4', 'smartgit.desktop:5', {MONKEYTYPE_PINS}]"]
+    print(None)
+
+
+def test_popup_extension_is_installed_from_repository_assets(tmp_path):
+    """The numbered popup copies its three files into the target home and enables itself.
+    Parameters: tmp_path - isolated target home.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    proc = run_bash(
+        f"""
 set -euo pipefail
+SCRIPT_DIR={str(ROOT_DIR)!r}
 TARGET_USER=$(id -un)
-TARGET_HOME={home!r}
+TARGET_HOME={str(tmp_path)!r}
+WS_LOG_DIR={str(tmp_path / "log")!r}
 source lib/workspace_setup.sh
-install_auto_move_windows_extension() {{ return 0; }}
-enable_shell_extension() {{ :; }}
-gsettings_key_exists() {{ return 0; }}
-first_existing_desktop() {{
-  case "$*" in
-    *gitkraken*) printf '%s\\n' gitkraken_gitkraken.desktop ;;
-    *smartgit*) printf '%s\\n' smartgit.desktop ;;
-    *monkeytype*) printf '%s\\n' monkeytype.desktop ;;
-  esac
-}}
-remove_gsettings_list() {{ printf 'remove:%s\\n' "$3"; }}
-append_gsettings_list() {{ printf 'append:%s\\n' "$3"; }}
-configure_auto_move_windows
-""".format(home=str(Path(td) / "home")),
-                env=env,
-            )
-            assert proc.returncode == 0, proc.stderr
-            operations = proc.stdout.splitlines()
-            for app_id in monkeytype_ids:
-                assert f"remove:{app_id}:1" in operations
-                assert f"remove:{app_id}:9" in operations
-                assert f"append:{app_id}:7" in operations
-            if managed:
-                final_remove = len(operations) - 1 - operations[::-1].index(
-                    "remove:monkeytype.desktop:1"
-                )
-                assert operations.index("append:monkeytype.desktop:1") < final_remove
-                assert final_remove < operations.index("append:monkeytype.desktop:7")
+run_as_target() {{ "$@"; }}
+enable_shell_extension() {{ printf 'enabled:%s\\n' "$1"; }}
+configure_workspace_number_popup_extension
+"""
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "enabled:workspace-number-indicator@local" in proc.stdout
+    name = "gnome-extensions/workspace-number-indicator@local"
+    source = ROOT_DIR / "configs" / name
+    installed = tmp_path / ".local/share/gnome-shell/extensions/workspace-number-indicator@local"
+    files = sorted(path.name for path in installed.iterdir())
+    assert files == ["extension.js", "metadata.json", "stylesheet.css"]
+    assert all((installed / file).read_bytes() == (source / file).read_bytes() for file in files)
+    print(None)
 
 
 def test_hotkey_components_are_owned_by_hotkey_repo():

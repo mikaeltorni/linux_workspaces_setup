@@ -1,8 +1,9 @@
-//! GSettings string-array helpers (`wss-tools append|remove <value>`).
+//! GSettings string-array helpers (`wss-tools append|remove|remove-containing <value>`).
 
 use std::collections::HashSet;
 use std::env;
 
+use crate::app_placement;
 use crate::logging;
 
 /// Parse `gsettings get` string-array output into normalized values.
@@ -146,12 +147,28 @@ fn parse_cli(args: &[String]) -> Option<(Action, &str)> {
 /// Returns: zero with serialized array, two for invalid command shape.
 pub fn run_cli() -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
+    let current = env::var("WS_CURRENT").unwrap_or_default();
+    if args.first().is_some_and(|name| name == "place-apps") {
+        return match app_placement::parse_request(&args[1..]) {
+            Some(request) => {
+                logging::info("wss-tools place-apps");
+                let result = app_placement::place_apps(Some(&current), &request);
+                println!("{}", format_strv(&result));
+                0
+            }
+            None => {
+                let usage = "Usage: wss-tools place-apps <home> [--managed <groups>] [--selected <groups>]";
+                logging::error(usage);
+                eprintln!("{usage}");
+                2
+            }
+        };
+    }
     let Some((action, value)) = parse_cli(&args) else {
         logging::error("Usage: wss-tools append|remove|remove-containing <value>");
         eprintln!("Usage: wss-tools append|remove|remove-containing <value>");
         return 2;
     };
-    let current = env::var("WS_CURRENT").unwrap_or_default();
     logging::info(format!("wss-tools {} value={value}", args[0]));
     let result = match action {
         Action::Append => append_strv(Some(&current), value),

@@ -38,3 +38,19 @@ fn rejects_wrong_usage() {
     let bad = bin().args(["update", "x"]).output().expect("bad action");
     assert_eq!(bad.status.code(), Some(2));
 }
+
+/// Reject malformed placement requests without printing a list.
+/// Parameters: none.
+/// Returns: None.
+#[test]
+fn rejects_malformed_placement_requests() {
+    for args in [
+        vec!["place-apps"],
+        vec!["place-apps", "/nonexistent", "--managed"],
+        vec!["place-apps", "/nonexistent", "--other", "x"],
+    ] {
+        let out = bin().args(&args).output().expect("bad placement");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(out.stdout.is_empty(), "{args:?}");
+    }
+}
