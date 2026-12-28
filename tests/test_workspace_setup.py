@@ -94,7 +94,7 @@ def test_standalone_auto_move_places_git_clients_and_monkeytype(tmp_path):
     print(f"tmp_path={tmp_path}")
     written = _run_auto_move(tmp_path, "['other.desktop:4', 'monkeytype.desktop:1']", {})
     assert written == [
-        f"['other.desktop:4', 'gitkraken.desktop:3', 'smartgit.desktop:3', {MONKEYTYPE_PINS}]"
+        f"['other.desktop:4', 'gitkraken.desktop:3', {MONKEYTYPE_PINS}]"
     ]
     print(None)
 
@@ -680,14 +680,6 @@ def test_app_rules_extension_loads_user_rules_dynamically():
     # The always-on builtin list must no longer hardcode sticky apps.
     rules_block = source.split("const RULES = [", 1)[1].split("];", 1)[0]
     assert "sticky" not in rules_block
-
-
-def test_builtin_smartgit_rule_pins_workspace_three_and_monitor_three():
-    """SmartGit opens on visible workspace 3 and monitor 3."""
-    source = (ROOT_DIR / "configs/gnome-extensions/app-rules@local/extension.js").read_text(
-        encoding="utf-8"
-    )
-    assert "{ appIds: ['smartgit.desktop'], workspace: 3, monitor: 3, wmClasses: ['smartgit'] }" in source
 
 
 def test_builtin_monkeytype_rule_pins_workspace_seven():

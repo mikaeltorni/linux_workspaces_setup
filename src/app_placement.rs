@@ -11,10 +11,9 @@ const SYSTEM_APPLICATION_DIRS: [&str; 3] = [
     "/var/lib/snapd/desktop/applications",
 ];
 
-/// Placement used when no master selection was handed over. Both Git clients
-/// belong on visible workspace 3; the stored number is one-based.
-const DEFAULT_SELECTION: &str =
-    "gitkraken.desktop|gitkraken_gitkraken.desktop=3;smartgit.desktop=3";
+/// Placement used when no master selection was handed over. GitKraken
+/// belongs on visible workspace 3; the stored number is one-based.
+const DEFAULT_SELECTION: &str = "gitkraken.desktop|gitkraken_gitkraken.desktop=3";
 
 /// Both Monkeytype web-app IDs, so the window is placed as soon as it exists.
 const MONKEYTYPE_IDS: [&str; 2] = [
