@@ -15,7 +15,6 @@ override with `WS_APP_RULES_USER_RULES_FILE`) and ships these built-in rules:
 |---|---|---|
 | Cursor (`cursor.desktop`) | 1 | primary |
 | GitKraken | 3 | 2 |
-| SmartGit | 3 | 3 |
 | MonkeyType (+ its Chrome PWA) | 7 | 2 |
 | ChatGPT (`chatgpt.desktop`) | 1 | — |
 | OBS Studio | 8 | — |
@@ -24,7 +23,7 @@ Until `user-rules.json` exists, Spotify and Discord fall back to legacy
 sticky rules.
 
 `auto-move-windows` gets `org.gnome.shell.extensions.auto-move-windows
-application-list` entries `desktop:id:N` in standalone mode (GitKraken/SmartGit →
+application-list` entries `desktop:id:N` in standalone mode (GitKraken →
 3, MonkeyType + PWA → 7); the master menu's selections take precedence.
 
 ## How app rules place windows
@@ -57,10 +56,6 @@ pending placement.
 Cursor defaults to the primary monitor. Its window class identifies startup
 windows before the desktop ID arrives, while saved user monitor rules retain
 precedence and do not gain an unwanted workspace assignment.
-
-SmartGit uses its startup window class when its desktop ID is delayed, and
-opens on monitor 3 at workspace 3. The monitor move happens before the workspace
-change can hide its actor.
 
 Programmatic app-rule placement preserves an existing all-workspaces preference,
 even for monitor-only rules and when a workspace move fails. Explicit sticky
