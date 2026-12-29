@@ -115,7 +115,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     --list-selected-app-workspaces) list_selected_app_workspaces; exit $? ;;
     --list-selected-sticky-apps) list_selected_sticky_apps; exit $? ;;
     --list-selected-app-monitors) list_selected_app_monitors; exit $? ;;
-    --list-components|--export-selection|--detect|--help|-h|--uninstall|--uninstall=*) component_main "$@"; exit $? ;;
+    --list-components|--list-select-configure-components|--list-component-config-values|--list-configurable-components|--export-selection|--detect|--help|-h|--uninstall|--uninstall=*) component_main "$@"; exit $? ;;
   esac
   main "$@"
 fi
