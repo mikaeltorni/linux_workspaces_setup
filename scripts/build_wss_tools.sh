@@ -57,6 +57,7 @@ parse_build_args() {
 # Build and stage the requested binary with the invoking developer toolchain.
 # Parameters: none. Returns: build/install status.
 build_with_cargo() {
+  printf "parameters=none\n" >&2
   log "Building with local cargo…"
   (
     cd "$REPO_ROOT"
@@ -64,14 +65,19 @@ build_with_cargo() {
     mkdir -p "$DIST_DIR"
     install -m 0755 "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME" "$DIST_BIN"
   )
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 # Build the requested binary in the established rootless container fallback.
 # Parameters: none. Returns: build/install status.
 build_with_container() {
+  printf "parameters=none\n" >&2
   local engine
   engine="$(container_engine)" || {
     log "Neither docker nor podman is available for containerized build."
+    printf "status=1\n" >&2
     return 1
   }
   log "Building with $engine ($RUST_IMAGE)…"
@@ -85,12 +91,16 @@ build_with_container() {
     "$RUST_IMAGE" \
     cargo build --locked --release --bin "$BIN_NAME"
   install -m 0755 "$TARGET_BIN" "$DIST_BIN"
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 # Dispatch the existing local/container/fresh-binary build policy.
 # Parameters: $@ - raw builder flags. Returns: ready binary path or exits on failure.
 main() {
-  parse_build_args "$@" || return 1
+  printf "argv=<%s flags>\n" "$#" >&2
+  parse_build_args "$@" || { printf "status=1\n" >&2; return 1; }
   DIST_BIN="$DIST_DIR/$BIN_NAME"
   TARGET_BIN="$REPO_ROOT/target/release/$BIN_NAME"
   if ensure_cargo_on_path; then
@@ -125,6 +135,9 @@ main() {
   else
     log "Ready: $DIST_BIN"
   fi
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 main "$@"
