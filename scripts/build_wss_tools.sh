@@ -7,6 +7,7 @@
 #   2. Existing fresh dist/wss-tools only when cargo is unavailable and sources
 #      are not newer than the binary (offline / no-toolchain fallback).
 #   3. Docker/Podman rust:1.99.1-bookworm image when cargo is missing.
+#   4. Fresh executable in target/release only when no engine is available.
 #
 # Usage:
 #   bash scripts/build_wss_tools.sh           # build into dist/wss-tools
@@ -54,26 +55,41 @@ parse_build_args() {
   done
 }
 
+# Publish a complete executable with a single rename in the destination directory.
+# Parameters: $1 - release executable to copy.
+# Returns: zero after publication, failure with the previous binary intact otherwise.
+publish_binary() (
+  printf 'source=%s\n' "$1" >&2
+  local staged
+  mkdir -p "$DIST_DIR" || exit 1
+  staged="$(mktemp "$DIST_BIN.XXXXXXXX")" || exit 1
+  trap 'rm -f -- "$staged"' EXIT
+  install -m 0755 "$1" "$staged" || exit 1
+  mv -fT -- "$staged" "$DIST_BIN" || exit 1
+  printf 'status=0\n' >&2
+)
+
 # Build and stage the requested binary with the invoking developer toolchain.
 # Parameters: none. Returns: build/install status.
 build_with_cargo() {
+  printf "parameters=none\n" >&2
   log "Building with local cargo…"
   (
     cd "$REPO_ROOT"
-    cargo build --locked --release --bin "$BIN_NAME"
-    mkdir -p "$DIST_DIR"
-    install -m 0755 "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME" "$DIST_BIN"
+    cargo build --locked --release --bin "$BIN_NAME" || exit 1
+    publish_binary "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME"
   )
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 # Build the requested binary in the established rootless container fallback.
-# Parameters: none. Returns: build/install status.
+# Parameters: $1 - detected container engine.
+# Returns: build or publication status.
 build_with_container() {
-  local engine
-  engine="$(container_engine)" || {
-    log "Neither docker nor podman is available for containerized build."
-    return 1
-  }
+  printf 'engine=%s\n' "$1" >&2
+  local engine="$1"
   log "Building with $engine ($RUST_IMAGE)…"
   mkdir -p "$DIST_DIR" "$REPO_ROOT/target"
   "$engine" run --rm \
@@ -83,31 +99,30 @@ build_with_container() {
     -v "$REPO_ROOT:/src:rw" \
     -w /src \
     "$RUST_IMAGE" \
-    cargo build --locked --release --bin "$BIN_NAME"
-  install -m 0755 "$TARGET_BIN" "$DIST_BIN"
+    cargo build --locked --release --bin "$BIN_NAME" || exit 1
+  publish_binary "$TARGET_BIN"
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 # Dispatch the existing local/container/fresh-binary build policy.
 # Parameters: $@ - raw builder flags. Returns: ready binary path or exits on failure.
 main() {
-  parse_build_args "$@" || return 1
+  printf "argv=<%s flags>\n" "$#" >&2
+  parse_build_args "$@" || { printf "status=1\n" >&2; return 1; }
+  local engine
   DIST_BIN="$DIST_DIR/$BIN_NAME"
   TARGET_BIN="$REPO_ROOT/target/release/$BIN_NAME"
   if ensure_cargo_on_path; then
     build_with_cargo
   elif dist_is_fresh; then
     log "Using existing $DIST_BIN (cargo unavailable; sources not newer)"
-  elif build_with_container; then
-    :
-  elif have_binary "$TARGET_BIN"; then
-    if find "$REPO_ROOT/src" "$REPO_ROOT/Cargo.toml" "$REPO_ROOT/Cargo.lock" \
-         -type f -newer "$TARGET_BIN" 2>/dev/null | head -1 | grep -q .; then
-      log "Cannot promote stale $TARGET_BIN (sources are newer; install cargo or docker/podman)."
-      exit 1
-    fi
+  elif engine="$(container_engine)"; then
+    build_with_container "$engine"
+  elif DIST_BIN="$TARGET_BIN" dist_is_fresh; then
     log "WARNING: promoting existing $TARGET_BIN without rebuild (no cargo/container)"
-    mkdir -p "$DIST_DIR"
-    install -m 0755 "$TARGET_BIN" "$DIST_BIN"
+    publish_binary "$TARGET_BIN"
   else
     log "Cannot build $BIN_NAME: install cargo (rustup or apt install cargo) or docker/podman."
     exit 1
@@ -125,6 +140,9 @@ main() {
   else
     log "Ready: $DIST_BIN"
   fi
+  local status=$?
+  printf "status=%s\n" "$status" >&2
+  return "$status"
 }
 
 main "$@"
