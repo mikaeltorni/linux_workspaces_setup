@@ -213,6 +213,8 @@ GNOME loads new extension code only when the shell starts. Follow the [activatio
 
 It prints the reason. For missing packages, run the `sudo` command it shows and install that component again. For a missing helper program, install Rust 1.75+, Docker or Podman first. Automatic tiling needs its [own repository](https://github.com/mikaeltorni/linux_automatic_window_tiling) next to this one. The full record is in `.log/install.log` in this checkout.
 
+If a container build or file copy fails, the previous executable stays in `dist/`. Fix the error and rerun `bash scripts/build_wss_tools.sh --print`. The builder can reuse a current executable from `target/release/` only when Cargo, Docker and Podman are all unavailable.
+
 ## Related Linux desktop projects
 
 | Project | Needed? | What it adds |
