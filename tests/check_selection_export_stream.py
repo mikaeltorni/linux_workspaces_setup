@@ -57,6 +57,13 @@ exit 97
     environment = dict(PATH=str(tools)+':/usr/bin:/bin',HOME=str(home),USER=os.environ.get('USER','mk'),
                        XDG_CONFIG_HOME=str(home/'config'),XDG_STATE_HOME=str(home/'state'),
                        XDG_CACHE_HOME=str(home/'cache'),XDG_SESSION_TYPE='unknown',WS_EFFECTS=str(effects),TERM='xterm')
+    # No workspace component declares nested configuration or editable values.
+    for query in ('--list-select-configure-components', '--list-component-config-values',
+                  '--list-configurable-components'):
+        result = subprocess.run(['bash', str(checkout/'install.sh'), query], cwd=checkout,
+                                env=environment, capture_output=True, timeout=40)
+        assert result.returncode == 0, (query, result.stderr)
+        assert result.stdout == b'', (query, result.stdout)
     combined = temporary/'combined-output'
     prefix = b'previous setup output\n'
     with combined.open('wb') as stream:

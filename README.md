@@ -62,6 +62,10 @@ component without asking. You can also choose this project in the
 [mt_stack](https://github.com/mikaeltorni/mt_stack) installer, which installs the
 sibling projects first when needed.
 
+The menu queries `--list-configurable-components`,
+`--list-select-configure-components` and `--list-component-config-values` return
+empty output because workspace components have no nested menu settings.
+
 ### Update or uninstall workspace components
 
 ```bash
