@@ -2,6 +2,11 @@
 
 This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
 
+`workspace_send_mode` requires the `monitor_window_hotkeys` component from
+[Linux Monitor & Window Hotkeys](https://github.com/mikaeltorni/linux_monitor_window_hotkeys).
+Mt_stack installs and verifies it when missing and reuses an existing installation.
+For standalone setup, install that component first, then configure the keys here.
+
 Linux Workspaces Setup is a GNOME workspace rules and navigation installer for users who
 want numbered workspace feedback and per-application placement.
 
@@ -30,11 +35,9 @@ Install all of it or only the parts you want.
 - **Tools:** Bash, Python 3 and Git. Building the helper programs needs Rust 1.75+ (`Cargo.toml`), or Docker or Podman if Cargo is missing.
 - **Accounts:** none. No API key is needed.
 
-Two components build on sibling projects. `workspace_send_mode` sets keys for
-[Linux Monitor & Window Hotkeys](https://github.com/mikaeltorni/linux_monitor_window_hotkeys),
-which must be installed first. `automatic_window_tiling` is skipped unless
+`automatic_window_tiling` is skipped unless
 [Linux Automatic Window Tiling](https://github.com/mikaeltorni/linux_automatic_window_tiling)
-is checked out next to this repository. Everything else works alone.
+is checked out next to this repository.
 
 ## Quick start
 
@@ -49,8 +52,10 @@ bash install.sh --select workspace_popup
 bash install.sh --detect
 ```
 
-Then load the extension: on X11 press `Alt+F2`, type `r` and press Enter; on Wayland,
-log out and back in. Later settings changes apply immediately.
+Save your work, then log out and back in to load new or updated extensions.
+On X11, if the managed reload helper is installed, you can instead run
+`"$HOME/.local/bin/gnome-shell-reload"` as your desktop user. It sounds a warning
+before restarting GNOME Shell in place. Settings changes apply immediately.
 
 `bash install.sh` opens a menu, and `bash install.sh --default` installs every
 component without asking. You can also choose this project in the
@@ -202,7 +207,7 @@ Install Linux Monitor & Window Hotkeys, then run `bash install.sh --select works
 
 ### Why does an extension not work after installation?
 
-GNOME loads new extension code only when the shell starts. Use `Alt+F2`, then `r` on X11, or log out and back in on Wayland. If it still fails, run `bash install.sh --detect` to see whether its files are installed.
+GNOME loads new extension code only when the shell starts. Follow the [activation steps](#quick-start). If it still fails, run `bash install.sh --detect` to see whether its files are installed.
 
 ### Why did the installer skip a component?
 
